@@ -2260,6 +2260,244 @@ const RAW_IT_OPS_B1_SPECS: RawAudioLessonSpec[] = [
       },
     ],
   },
+  {
+    id: 'lesson-audio-itops-b1-13',
+    videoId: 'audio-itops-b1-13',
+    title: 'B1 | 13. Fixing Slow Live Search & Cache Rate Limits (IT Ops)',
+    description:
+      'A 2-minute B1 operations call solving slow live search latency in milliseconds caused by an older cache rule and strict rate limits (~2 min, B1, UK English).',
+    voiceAccent: 'en-GB',
+    level: 'Intermediate',
+    items: [
+      {
+        text: 'Hi, our live search dashboard just turned yellow even though overall site traffic looks calm.',
+        translation:
+          '[Backend Ops] Chào bạn, bảng theo dõi tìm kiếm trực tiếp vừa chuyển màu vàng dù lưu lượng toàn trang vẫn khá êm.',
+        hint: 'live search, even though',
+      },
+      {
+        text: 'What response times do the live metrics show for normal product queries right now?',
+        translation:
+          '[SRE] Thông số trực tiếp hiện đang hiển thị thời gian phản hồi cho các truy vấn sản phẩm bình thường là bao nhiêu?',
+        hint: 'live metrics, show',
+      },
+      {
+        text: 'Search latency doubled from sixty milliseconds to over four hundred milliseconds in ten minutes.',
+        translation:
+          '[Backend Ops] Độ trễ tìm kiếm tăng gấp đôi rồi vọt từ 60 mili-giây lên hơn 400 mili-giây chỉ trong 10 phút.',
+        hint: 'doubled, milliseconds',
+      },
+      {
+        text: 'Wait, are the search nodes rejecting cache reads or hitting a strict rate limit?',
+        translation:
+          '[SRE] Khoan, các node tìm kiếm đang từ chối đọc cache hay bị chạm giới hạn tần suất vậy?',
+        hint: 'rejecting, rate limit',
+      },
+      {
+        text: 'The logs show hundreds of repeated cache misses, so the app writes fresh results every second.',
+        translation:
+          '[Backend Ops] Log cho thấy hàng trăm lần trượt cache lặp đi lặp lại, nên ứng dụng phải ghi kết quả mới liên tục mỗi giây.',
+        hint: 'show, repeated, writes',
+      },
+      {
+        text: 'Why did the cache suddenly stop serving saved entries when nothing changed on the search cluster?',
+        translation:
+          '[SRE] Sao cache tự dưng ngừng trả về dữ liệu đã lưu trong khi cụm tìm kiếm đâu có thay đổi gì?',
+        hint: 'saved entries, changed',
+      },
+      {
+        text: 'I checked an older configuration file and found a short expiry rule saved under the cache key.',
+        translation:
+          '[Backend Ops] Mình kiểm tra một file cấu hình cũ thì thấy có luật hết hạn ngắn được lưu dưới khóa cache.',
+        hint: 'older, saved under',
+      },
+      {
+        text: 'Someone lowered the cache lifetime to fifteen seconds during a test and forgot to switch it back.',
+        translation:
+          '[Backend Ops] Có ai đó đã hạ thời gian sống của cache xuống 15 giây lúc chạy thử rồi quên chỉnh lại như cũ.',
+        hint: 'during a test, switch it back',
+      },
+      {
+        text: 'Oh, so every fifteen seconds the cache clears out and repeated queries hit the rate limit.',
+        translation:
+          '[SRE] Ồ, vậy là cứ 15 giây cache lại xóa sạch khiến các truy vấn lặp lại đụng trần giới hạn tần suất.',
+        hint: 'repeated queries, rate limit',
+      },
+      {
+        text: 'Exactly; even though the database stayed healthy, the strict rate limiter slowed down live results.',
+        translation:
+          '[Backend Ops] Chuẩn luôn; dù cơ sở dữ liệu vẫn khỏe, bộ giới hạn tần suất chặt đã làm chậm kết quả trực tiếp.',
+        hint: 'even though, rate limiter, live results',
+      },
+      {
+        text: 'Let us restore the approved ten minute cache lifetime and raise the burst rate slightly.',
+        translation:
+          '[SRE] Mình khôi phục lại thời gian sống cache 10 phút đã được duyệt và nới nhẹ mức tần suất đỉnh nhé.',
+        hint: 'approved, burst rate',
+      },
+      {
+        text: 'I just saved the updated config and reloaded the cache proxy; pausing briefly to watch the graphs.',
+        translation:
+          '[Backend Ops] Mình vừa lưu cấu hình mới và nạp lại proxy cache; tạm dừng một lát để xem biểu đồ đây.',
+        hint: 'saved, reloaded, briefly',
+      },
+      {
+        text: 'Look at that drop: live search is already back down to fifty five milliseconds.',
+        translation:
+          '[SRE] Nhìn mức giảm kìa: tìm kiếm trực tiếp đã tụt ngay về 55 mili-giây rồi.',
+        hint: 'live search, milliseconds',
+      },
+      {
+        text: 'And cache writes dropped sharply because customers are getting saved results cleanly again.',
+        translation:
+          '[Backend Ops] Và lượt ghi cache cũng giảm mạnh vì khách hàng lại nhận được kết quả lưu sẵn mượt mà rồi.',
+        hint: 'writes, saved results',
+      },
+      {
+        text: 'I wrote a detailed note in our cache guide saying test values must never stay in production.',
+        translation:
+          '[SRE] Mình vừa viết ghi chú chi tiết vào tài liệu hướng dẫn cache rằng không bao giờ được để giá trị thử nghiệm trên production.',
+        hint: 'wrote, detailed, guide, saying',
+      },
+      {
+        text: 'Can you also set a reminder for Monday so we clean up any older test flags?',
+        translation:
+          '[Backend Ops] Bạn đặt thêm lịch nhắc thứ Hai để mình dọn sạch mấy cờ thử nghiệm cũ nhé?',
+        hint: 'reminder, older',
+      },
+      {
+        text: 'Already scheduled on the team calendar, and I added an alert if latency exceeds two hundred milliseconds.',
+        translation:
+          '[SRE] Đã lên lịch trên lịch nhóm rồi, mình cũng thêm cảnh báo nếu độ trễ vượt quá 200 mili-giây.',
+        hint: 'scheduled, milliseconds',
+      },
+      {
+        text: 'Great catch; live search feels instant again and our incident channel is completely quiet.',
+        translation:
+          '[Backend Ops] Bắt lỗi chuẩn quá; tìm kiếm trực tiếp lại nhanh tức thì và kênh sự cố đã yên ắng hoàn toàn.',
+        hint: 'live search, completely quiet',
+      },
+    ],
+  },
+  {
+    id: 'lesson-audio-itops-b1-14',
+    videoId: 'audio-itops-b1-14',
+    title: 'B1 | 14. Reviewing a Scheduled Firewall Rule Change & Audit Guide (IT Ops)',
+    description:
+      'A 2-minute B1 security operations conversation reviewing an approved firewall change, preventing live monitoring drops, and updating the audit guide (~2 min, B1, UK English).',
+    voiceAccent: 'en-GB',
+    level: 'Intermediate',
+    items: [
+      {
+        text: 'Good afternoon, do you have five minutes to review our scheduled firewall change before we apply it?',
+        translation:
+          '[Security Ops] Chào buổi chiều, bạn có 5 phút rà soát bản thay đổi tường lửa đã lên lịch trước khi áp dụng không?',
+        hint: 'scheduled, firewall change',
+      },
+      {
+        text: 'Sure, let us open the approved ticket and compare the new rules against our older policy.',
+        translation:
+          '[NetAdmin] Được chứ, mình mở ticket đã duyệt rồi so sánh các luật mới với chính sách cũ nhé.',
+        hint: 'approved, older policy',
+      },
+      {
+        text: 'First, we are blocking two unused ports and tightening the connection rate on the admin gateway.',
+        translation:
+          '[Security Ops] Đầu tiên mình sẽ chặn hai cổng không dùng nữa và siết chặt tần suất kết nối trên cổng quản trị.',
+        hint: 'two unused ports, connection rate',
+      },
+      {
+        text: 'Hold on, rule number four looks risky because it blocks outbound probes from our live monitor.',
+        translation:
+          '[NetAdmin] Khoan đã, luật số 4 trông hơi rủi ro vì nó chặn luôn gói kiểm tra đi ra từ hệ thống giám sát trực tiếp.',
+        hint: 'live monitor, outbound probes',
+      },
+      {
+        text: 'Really? Even though the security scan approved that template, our live monitor still uses port eight thousand.',
+        translation:
+          '[Security Ops] Thật á? Dù bộ quét bảo mật đã duyệt mẫu đó nhưng hệ thống giám sát trực tiếp vẫn dùng cổng 8000 sao?',
+        hint: 'even though, approved, live monitor',
+      },
+      {
+        text: 'Yes, an older agent writes health checks through that port every thirty seconds.',
+        translation:
+          '[NetAdmin] Đúng rồi, một agent cũ vẫn ghi các lượt kiểm tra trạng thái qua cổng đó mỗi 30 giây.',
+        hint: 'older agent, writes, health checks',
+      },
+      {
+        text: 'Good thing we checked; if we had reloaded blindly, our status page would show false outages.',
+        translation:
+          '[Security Ops] May mà mình kiểm tra kỹ; nạp lại mù quáng là trang trạng thái báo sập giả ngay.',
+        hint: 'reloaded, show false outages',
+      },
+      {
+        text: 'Let me add a clear allow rule for the monitoring subnet and save the revised list.',
+        translation:
+          '[NetAdmin] Để mình thêm luật cho phép rõ ràng cho dải mạng giám sát rồi lưu lại danh sách đã sửa.',
+        hint: 'allow rule, revised list',
+      },
+      {
+        text: 'Should we test the revised rules on our staging firewall briefly before touching live traffic?',
+        translation:
+          '[Security Ops] Mình có nên chạy thử nhanh bộ luật mới trên tường lửa staging trước khi đụng vào lưu lượng thật không?',
+        hint: 'test, briefly, live traffic',
+      },
+      {
+        text: 'Definitely; I just loaded the saved rules on staging and ran a quick connection test.',
+        translation:
+          '[NetAdmin] Chắc chắn rồi; mình vừa nạp bộ luật đã lưu lên staging và chạy thử kết nối nhanh.',
+        hint: 'saved rules, connection test',
+      },
+      {
+        text: 'What do the staging logs show for both normal user traffic and live health probes?',
+        translation:
+          '[Security Ops] Log trên staging hiển thị thế nào cho cả lưu lượng người dùng bình thường lẫn gói kiểm tra trực tiếp?',
+        hint: 'logs show, live health probes',
+      },
+      {
+        text: 'All normal requests passed in under twenty milliseconds, and the two unused ports dropped cleanly.',
+        translation:
+          '[NetAdmin] Mọi yêu cầu bình thường đều đi qua dưới 20 mili-giây, còn hai cổng không dùng đã bị chặn gọn.',
+        hint: 'under, milliseconds, dropped cleanly',
+      },
+      {
+        text: 'Perfect; go ahead and reload the production firewall while I watch the live alert board.',
+        translation:
+          '[Security Ops] Chuẩn rồi; bạn nạp lại tường lửa production đi, mình ngồi canh bảng cảnh báo trực tiếp cho.',
+        hint: 'reload, live alert board',
+      },
+      {
+        text: 'Reloaded now; the switch took less than one second and zero active sessions dropped.',
+        translation:
+          '[NetAdmin] Nạp xong rồi; chuyển đổi chưa tới một giây và không có phiên kết nối nào bị rớt.',
+        hint: 'reloaded, zero active sessions dropped',
+      },
+      {
+        text: 'I see green lights across every service, and our audit logs recorded the exact change.',
+        translation:
+          '[Security Ops] Mình thấy đèn xanh trên mọi dịch vụ rồi, log kiểm toán cũng đã ghi lại đúng thay đổi vừa làm.',
+        hint: 'every service, audit logs',
+      },
+      {
+        text: 'I wrote a detailed checklist in the firewall guide saying we must always verify monitoring ports first.',
+        translation:
+          '[NetAdmin] Mình đã viết danh sách kiểm tra chi tiết vào tài liệu tường lửa rằng luôn phải rà cổng giám sát trước tiên.',
+        hint: 'wrote, detailed, guide, saying',
+      },
+      {
+        text: 'Great idea; let us also set a reminder to upgrade that older monitoring agent next month.',
+        translation:
+          '[Security Ops] Ý hay đấy; mình đặt thêm lịch nhắc nâng cấp agent giám sát cũ đó vào tháng tới luôn nhé.',
+        hint: 'reminder, older',
+      },
+      {
+        text: 'Reminder saved and scheduled; thanks for the careful review before we pushed the update.',
+        translation:
+          '[NetAdmin] Đã lưu và lên lịch nhắc rồi; cảm ơn bạn đã rà soát cẩn thận trước khi đẩy bản cập nhật nhé.',
+        hint: 'reminder saved, scheduled',
+      },
+    ],
+  },
 ]
 
 export const DEFAULT_A2_B1_AUDIO_LESSONS: Lesson[] = RAW_IT_OPS_A2_B1_SPECS.map(buildLesson)

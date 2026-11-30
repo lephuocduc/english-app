@@ -59,8 +59,8 @@ describe('Text-to-Audio Lesson Creator & Phone Call Mode', () => {
     })
   })
 
-  describe('2. 24 IT System Operations Audio Conversations (12 A2-B1 ~1m + 12 B1 ~2m)', () => {
-    it('provides 12 A2-B1 (~1m) and 12 B1 (~2m) UK-default IT Ops conversations with translations and hints', () => {
+  describe('2. 26 IT System Operations Audio Conversations (12 A2-B1 ~1m + 14 B1 ~2m)', () => {
+    it('provides 12 A2-B1 (~1m) and 14 B1 (~2m) UK-default IT Ops conversations with translations and hints', () => {
       expect(DEFAULT_A2_B1_AUDIO_LESSONS).toHaveLength(12)
       for (const lesson of DEFAULT_A2_B1_AUDIO_LESSONS) {
         expect(lesson.level).toBe('Beginner')
@@ -72,9 +72,9 @@ describe('Text-to-Audio Lesson Creator & Phone Call Mode', () => {
         expect(totalDuration).toBeLessThanOrEqual(75)
       }
 
-      expect(DEFAULT_B1_B2_AUDIO_LESSONS).toHaveLength(24)
+      expect(DEFAULT_B1_B2_AUDIO_LESSONS).toHaveLength(26)
       const b1Lessons = DEFAULT_B1_B2_AUDIO_LESSONS.filter((l) => l.level === 'Intermediate')
-      expect(b1Lessons).toHaveLength(12)
+      expect(b1Lessons).toHaveLength(14)
 
       for (const lesson of b1Lessons) {
         expect(lesson.id).toMatch(/^lesson-audio-itops-b1-\d{2}$/)

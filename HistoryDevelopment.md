@@ -16,9 +16,10 @@ Nhật ký phát triển tổng hợp từ `git log` của dự án **ListenFlow
 
 ## Nhật ký phát triển chi tiết
 
-### 2026-11-30 — Đồng bộ xóa bài nghe đa thiết bị, Thêm 2 bài B1 tối ưu & Giữ giọng UK tiêu chuẩn (Google TTS)
+### 2026-11-30 — Đồng bộ xóa bài nghe đa thiết bị, Giữ giọng UK tiêu chuẩn & Thêm 4 bài B1 tối ưu (B1 | 11–14)
 
-- *(Standard UK TTS)* — **Chuyển `/api/tts` về lại giọng UK tiêu chuẩn (Google TTS `en-GB`)** để nghe rõ, trung tính và dễ chịu hơn (vẫn giữ nút chọn `UK | US | AU` rõ ràng trên giao diện, mặc định UK).
+- *(Adaptive B1 Lessons 13 & 14)* — **Thêm 2 bài hội thoại B1 mới (`B1 | 13` Live Search & Cache Rate Limits, `B1 | 14` Scheduled Firewall Rule Change & Audit Guide)** tối ưu theo hồ sơ ẩn (lồng ghép `milliseconds`, `even though`, `live`, `rate`, `writes`, `reminder`, `older`, `saved`, `approved`, `detailed`, `doubled`, `scheduled`, `reloaded`, `show`) và đẩy trực tiếp lên D1.
+- **`748a361`** — **Chuyển `/api/tts` về lại giọng UK tiêu chuẩn (Google TTS `en-GB`)** để nghe rõ, trung tính và dễ chịu hơn (vẫn giữ nút chọn `UK | US | AU` rõ ràng trên giao diện, mặc định UK).
 - **`c03fcaa`** — **Thêm 2 bài hội thoại B1 (~2 phút, giọng UK) tối ưu theo hồ sơ ẩn quanh mục tiêu 85%**
   - `B1 | 11. Fixing Broken File Permissions After Portal Upload (IT Ops)` và `B1 | 12. Investigating Login Drops & Payment Service Latency (IT Ops)` trong `defaultAudioLessons.ts` (đã đồng bộ lên Cloudflare D1).
   - Chủ động lồng ghép lại các từ yếu (`service`, `permissions`, `reminder`, `dropped`, `login`, `upload`, `milliseconds`, `briefly`, `pause`, `show`, `status`, `writes`, `older`, `though`) cùng các cụm luyện âm đuôi `-s/-es` và `-ed`.
