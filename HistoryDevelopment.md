@@ -16,9 +16,12 @@ Nhật ký phát triển tổng hợp từ `git log` của dự án **ListenFlow
 
 ## Nhật ký phát triển chi tiết
 
-### 2026-11-30 — Đồng bộ xóa bài nghe đa thiết bị (Cloud Tombstone trên Cloudflare D1)
+### 2026-11-30 — Đồng bộ xóa bài nghe đa thiết bị & Thêm 2 bài B1 tối ưu theo dữ liệu nghe (B1 | 11 & B1 | 12)
 
-- *(Cross-Device Lesson Delete Sync)* — **Sửa lỗi xóa bài nghe trên máy này nhưng máy khác vẫn hiện**
+- *(Adaptive B1 Lessons 11 & 12)* — **Thêm 2 bài hội thoại B1 (~2 phút, giọng UK) tối ưu theo hồ sơ ẩn quanh mục tiêu 85%**
+  - `B1 | 11. Fixing Broken File Permissions After Portal Upload (IT Ops)` và `B1 | 12. Investigating Login Drops & Payment Service Latency (IT Ops)` trong `defaultAudioLessons.ts` (đã đồng bộ lên Cloudflare D1).
+  - Chủ động lồng ghép lại các từ yếu (`service`, `permissions`, `reminder`, `dropped`, `login`, `upload`, `milliseconds`, `briefly`, `pause`, `show`, `status`, `writes`, `older`, `though`) cùng các cụm luyện âm đuôi `-s/-es` và `-ed`.
+- **`b8414bb`** — **Sửa lỗi xóa bài nghe trên máy này nhưng máy khác vẫn hiện**
   - Tạo migration `migrations/0009_add_deleted_lessons_tombstones.sql` thêm bảng `deleted_lessons` trên Cloudflare D1 (`user_id`, `lesson_id`, `video_id`, `deleted_at`).
   - Cập nhật `server/routes/lessons.ts`: `DELETE /api/lessons/:id` ghi tombstone lên D1, `GET /api/lessons` trả kèm `deletedIds`, và `POST /api/lessons` chặn thiết bị cũ upload hồi sinh lại bài đã xóa (trừ khi truyền `restore: true`).
   - Cập nhật `apiClient.listLessonsWithMeta()` & `storage.syncWithCloud()` để đồng bộ `deletedIds` từ D1 về `localStorage` của mọi thiết bị, loại bỏ bài đã xóa khỏi máy khác và không tự seed lại bài mặc định đã xóa.

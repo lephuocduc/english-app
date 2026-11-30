@@ -2022,6 +2022,244 @@ const RAW_IT_OPS_B1_SPECS: RawAudioLessonSpec[] = [
       },
     ],
   },
+  {
+    id: 'lesson-audio-itops-b1-11',
+    videoId: 'audio-itops-b1-11',
+    title: 'B1 | 11. Fixing Broken File Permissions After Portal Upload (IT Ops)',
+    description:
+      'A 2-minute B1 IT Ops call fixing missing file permissions on a customer portal upload service after a recent release (~2 min, B1, UK English).',
+    voiceAccent: 'en-GB',
+    level: 'Intermediate',
+    items: [
+      {
+        text: 'Hi, two customers called our support desk saying their invoice upload page stopped working.',
+        translation:
+          '[Support] Chào bạn, có hai khách hàng vừa gọi lên bộ phận hỗ trợ báo trang tải hóa đơn của họ bị lỗi rồi.',
+        hint: 'two customers, upload page',
+      },
+      {
+        text: 'That sounds strange; what status message does the upload page show when they submit a form?',
+        translation:
+          '[SysAdmin] Nghe lạ vậy; lúc họ bấm gửi biểu mẫu thì trang tải lên hiện thông báo trạng thái gì?',
+        hint: 'strange, status message, show',
+      },
+      {
+        text: 'It shows a permission error right after the browser sends the document to the billing service.',
+        translation:
+          '[Support] Nó báo lỗi phân quyền ngay sau khi trình duyệt gửi tài liệu sang dịch vụ thanh toán.',
+        hint: 'permission error, billing service',
+      },
+      {
+        text: 'Let me pause my current task and inspect the service logs for those two failed calls.',
+        translation:
+          '[SysAdmin] Để mình tạm dừng việc đang làm rồi kiểm tra log dịch vụ cho hai yêu cầu lỗi đó.',
+        hint: 'pause, service logs, failed calls',
+      },
+      {
+        text: 'Yes, the service writes temporary files to a shared folder, and the system rejected every write.',
+        translation:
+          '[SysAdmin] Đúng rồi, dịch vụ ghi file tạm vào thư mục dùng chung, nhưng hệ thống từ chối mọi lệnh ghi.',
+        hint: 'writes, shared folder, rejected',
+      },
+      {
+        text: 'Why did the folder permissions break when the same upload service worked fine yesterday?',
+        translation:
+          '[Support] Sao phân quyền thư mục lại hỏng trong khi hôm qua dịch vụ tải lên đó vẫn chạy ngon lành?',
+        hint: 'permissions, worked fine',
+      },
+      {
+        text: 'Wait, someone changed the deployment script last night and saved a new folder owner by mistake.',
+        translation:
+          '[SysAdmin] Khoan đã, tối qua có ai sửa script triển khai rồi lưu nhầm chủ sở hữu mới cho thư mục đó.',
+        hint: 'changed, saved, by mistake',
+      },
+      {
+        text: 'Did our automated checks miss that mistake when the release team tested the package?',
+        translation:
+          '[Support] Lúc team phát hành chạy thử gói cập nhật thì các bước kiểm tra tự động bị sót lỗi đó à?',
+        hint: 'automated checks, tested',
+      },
+      {
+        text: 'Unfortunately yes, because the staging test used an older admin account with full access rights.',
+        translation:
+          '[SysAdmin] Tiếc là đúng vậy, vì bản test trên staging dùng một tài khoản quản trị cũ có toàn quyền truy cập.',
+        hint: 'older, full access rights',
+      },
+      {
+        text: 'So production customers get blocked even though the staging page looked completely green.',
+        translation:
+          '[Support] Vậy là khách hàng trên production bị chặn dù trang staging trông xanh mượt hoàn toàn.',
+        hint: 'even though, looked completely green',
+      },
+      {
+        text: 'Exactly; I am restoring the correct group permissions on that shared upload directory right now.',
+        translation:
+          '[SysAdmin] Chuẩn luôn; mình đang khôi phục lại đúng quyền nhóm cho thư mục tải lên dùng chung đó ngay đây.',
+        hint: 'restoring, group permissions',
+      },
+      {
+        text: 'Should I pause customer tickets for a moment, or can we test a real upload right away?',
+        translation:
+          '[Support] Mình có cần tạm giữ các ticket khách hàng một lát không, hay thử tải lên thật luôn được rồi?',
+        hint: 'pause, tickets, right away',
+      },
+      {
+        text: 'Give me ten seconds; I also want to restart the upload service briefly so it loads the fix cleanly.',
+        translation:
+          '[SysAdmin] Chờ mình 10 giây nhé; mình cũng muốn khởi động lại dịch vụ tải lên một lát cho nó nhận bản sửa sạch sẽ.',
+        hint: 'briefly, loads the fix',
+      },
+      {
+        text: 'Done, the service is back online and the logs show clean writes with zero errors.',
+        translation:
+          '[SysAdmin] Xong rồi, dịch vụ đã hoạt động lại và log cho thấy ghi file mượt mà, không còn lỗi nào.',
+        hint: 'show clean writes',
+      },
+      {
+        text: 'I just tested a sample PDF upload and the status page saved the document immediately.',
+        translation:
+          '[Support] Mình vừa thử tải lên một file PDF mẫu và trang trạng thái đã lưu tài liệu ngay lập tức.',
+        hint: 'tested, saved immediately',
+      },
+      {
+        text: 'Great, I wrote a detailed note in our release guide and added a permission check to the script.',
+        translation:
+          '[SysAdmin] Tuyệt, mình đã viết ghi chú chi tiết vào tài liệu phát hành và thêm bước kiểm tra phân quyền vào script rồi.',
+        hint: 'wrote, detailed note, added',
+      },
+      {
+        text: 'Please also set a reminder for Friday so we review older scripts that still use admin accounts.',
+        translation:
+          '[Support] Bạn nhớ đặt thêm lịch nhắc thứ Sáu để mình rà soát lại các script cũ còn dùng tài khoản admin nhé.',
+        hint: 'reminder, older scripts',
+      },
+      {
+        text: 'Already scheduled and approved; I will message those two customers now so they can retry their uploads.',
+        translation:
+          '[SysAdmin] Đã lên lịch và duyệt luôn rồi; giờ mình nhắn hai khách hàng đó để họ thử tải lên lại nhé.',
+        hint: 'scheduled, approved, retry',
+      },
+    ],
+  },
+  {
+    id: 'lesson-audio-itops-b1-12',
+    videoId: 'audio-itops-b1-12',
+    title: 'B1 | 12. Investigating Login Drops & Payment Service Latency (IT Ops)',
+    description:
+      'A 2-minute B1 incident response dialogue tracing sudden login drops and slow payment service latency in milliseconds (~2 min, B1, UK English).',
+    voiceAccent: 'en-GB',
+    level: 'Intermediate',
+    items: [
+      {
+        text: 'Hey, our status monitor just showed a sudden jump in login failures across mobile apps.',
+        translation:
+          '[On-Call] Này, màn hình trạng thái vừa báo tỷ lệ lỗi đăng nhập tăng vọt trên các ứng dụng di động.',
+        hint: 'status monitor, login failures',
+      },
+      {
+        text: 'How many customers are affected right now, and are the errors coming from one region?',
+        translation:
+          '[Ops Lead] Hiện đang có bao nhiêu khách hàng bị ảnh hưởng, và lỗi có đang đến từ cùng một khu vực không?',
+        hint: 'customers, coming from',
+      },
+      {
+        text: 'Complaints are coming from all regions, and successful login calls dropped by half in two minutes.',
+        translation:
+          '[On-Call] Phản ánh đổ về từ mọi khu vực, còn số lượt đăng nhập thành công tụt mất một nửa chỉ trong hai phút.',
+        hint: 'dropped by half, two minutes',
+      },
+      {
+        text: 'Let us check the authentication service logs first before we touch any routing rules.',
+        translation:
+          '[Ops Lead] Mình kiểm tra log của dịch vụ xác thực trước đã rồi mới đụng vào luật định tuyến.',
+        hint: 'authentication service, routing rules',
+      },
+      {
+        text: 'Look at these numbers: response times doubled from eighty milliseconds to over nine hundred milliseconds.',
+        translation:
+          '[On-Call] Nhìn thông số này đi: thời gian phản hồi tăng gấp đôi rồi vọt từ 80 mili-giây lên hơn 900 mili-giây.',
+        hint: 'doubled, milliseconds',
+      },
+      {
+        text: 'Whoa, why is the login service under heavy load when overall web traffic looks normal?',
+        translation:
+          '[Ops Lead] Chà, sao dịch vụ đăng nhập lại chịu tải nặng trong khi lưu lượng web tổng thể vẫn bình thường?',
+        hint: 'under heavy load',
+      },
+      {
+        text: 'The logs show thousands of repeated token checks coming from the payment service every second.',
+        translation:
+          '[On-Call] Log cho thấy có hàng ngàn yêu cầu kiểm tra token lặp đi lặp lại đổ sang từ dịch vụ thanh toán mỗi giây.',
+        hint: 'repeated, token checks, payment service',
+      },
+      {
+        text: 'Wait, did the payment team push a patch that changed how their app handles retries?',
+        translation:
+          '[Ops Lead] Khoan, team thanh toán mới đẩy bản vá làm thay đổi cách ứng dụng của họ xử lý thử lại à?',
+        hint: 'changed, handles retries',
+      },
+      {
+        text: 'Yes, they added an aggressive retry loop thirty minutes ago, though nobody sent us a reminder.',
+        translation:
+          '[On-Call] Đúng rồi, họ vừa thêm vòng lặp thử lại dồn dập cách đây 30 phút mà không ai gửi thông báo nhắc mình cả.',
+        hint: 'added, retry loop, though, reminder',
+      },
+      {
+        text: 'So every slow call triggers five instant retries, which floods the login service even faster.',
+        translation:
+          '[Ops Lead] Thành ra mỗi yêu cầu chậm lại kích hoạt 5 lần thử lại tức thì, làm ngập dịch vụ đăng nhập nhanh hơn nữa.',
+        hint: 'triggers, instant retries',
+      },
+      {
+        text: 'Exactly; if we briefly pause that new payment worker, the login service should recover quickly.',
+        translation:
+          '[On-Call] Chính xác; nếu mình tạm dừng ngắn worker thanh toán mới đó, dịch vụ đăng nhập sẽ hồi phục nhanh thôi.',
+        hint: 'briefly pause, recover',
+      },
+      {
+        text: 'Good call; let us apply a strict rate limit on internal retries instead of stopping payments completely.',
+        translation:
+          '[Ops Lead] Hợp lý đấy; mình áp giới hạn tần suất chặt cho các lệnh thử lại nội bộ thay vì dừng hẳn thanh toán.',
+        hint: 'strict rate limit, internal retries',
+      },
+      {
+        text: 'I just saved the new rate limit rule and reloaded the gateway; watching the live graphs now.',
+        translation:
+          '[On-Call] Mình vừa lưu luật giới hạn tần suất mới và nạp lại gateway; đang theo dõi biểu đồ trực tiếp đây.',
+        hint: 'saved, reloaded, live graphs',
+      },
+      {
+        text: 'Nice! Latency already dropped back under one hundred milliseconds and login calls are climbing steadily.',
+        translation:
+          '[Ops Lead] Ngon rồi! Độ trễ đã tụt về dưới 100 mili-giây và các lượt đăng nhập đang tăng đều trở lại.',
+        hint: 'dropped back under, milliseconds',
+      },
+      {
+        text: 'I ran a quick login test from my phone too, and the checkout page loaded without any delay.',
+        translation:
+          '[On-Call] Mình cũng vừa test đăng nhập nhanh từ điện thoại, trang thanh toán tải mượt không hề bị trễ.',
+        hint: 'login test, checkout page',
+      },
+      {
+        text: 'Let us call the payment lead right now so they fix their retry delay before their next release.',
+        translation:
+          '[Ops Lead] Mình gọi ngay cho trưởng nhóm thanh toán để họ sửa khoảng trễ thử lại trước đợt phát hành kế tiếp.',
+        hint: 'retry delay, next release',
+      },
+      {
+        text: 'I also added a clear rule on our status page saying all login and payment services recovered fully.',
+        translation:
+          '[On-Call] Mình cũng đã cập nhật thông báo rõ trên trang trạng thái rằng dịch vụ đăng nhập và thanh toán đều đã khôi phục hoàn toàn.',
+        hint: 'saying, recovered fully',
+      },
+      {
+        text: 'Awesome work; please log the detailed timeline in our incident ticket before your shift ends.',
+        translation:
+          '[Ops Lead] Làm tốt lắm; bạn nhớ ghi lại mốc thời gian chi tiết vào ticket sự cố trước khi hết ca nhé.',
+        hint: 'detailed timeline, incident ticket',
+      },
+    ],
+  },
 ]
 
 export const DEFAULT_A2_B1_AUDIO_LESSONS: Lesson[] = RAW_IT_OPS_A2_B1_SPECS.map(buildLesson)
