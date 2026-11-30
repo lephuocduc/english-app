@@ -16,9 +16,10 @@ Nhật ký phát triển tổng hợp từ `git log` của dự án **ListenFlow
 
 ## Nhật ký phát triển chi tiết
 
-### 2026-11-30 — Đồng bộ xóa bài nghe đa thiết bị & Thêm 2 bài B1 tối ưu theo dữ liệu nghe (B1 | 11 & B1 | 12)
+### 2026-11-30 — Đồng bộ xóa bài nghe đa thiết bị, Thêm 2 bài B1 tối ưu & Giữ giọng UK tiêu chuẩn (Google TTS)
 
-- *(Adaptive B1 Lessons 11 & 12)* — **Thêm 2 bài hội thoại B1 (~2 phút, giọng UK) tối ưu theo hồ sơ ẩn quanh mục tiêu 85%**
+- *(Standard UK TTS)* — **Chuyển `/api/tts` về lại giọng UK tiêu chuẩn (Google TTS `en-GB`)** để nghe rõ, trung tính và dễ chịu hơn (vẫn giữ nút chọn `UK | US | AU` rõ ràng trên giao diện, mặc định UK).
+- **`c03fcaa`** — **Thêm 2 bài hội thoại B1 (~2 phút, giọng UK) tối ưu theo hồ sơ ẩn quanh mục tiêu 85%**
   - `B1 | 11. Fixing Broken File Permissions After Portal Upload (IT Ops)` và `B1 | 12. Investigating Login Drops & Payment Service Latency (IT Ops)` trong `defaultAudioLessons.ts` (đã đồng bộ lên Cloudflare D1).
   - Chủ động lồng ghép lại các từ yếu (`service`, `permissions`, `reminder`, `dropped`, `login`, `upload`, `milliseconds`, `briefly`, `pause`, `show`, `status`, `writes`, `older`, `though`) cùng các cụm luyện âm đuôi `-s/-es` và `-ed`.
 - **`b8414bb`** — **Sửa lỗi xóa bài nghe trên máy này nhưng máy khác vẫn hiện**
