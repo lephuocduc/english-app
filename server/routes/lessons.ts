@@ -24,6 +24,7 @@ const createLessonSchema = z.object({
   language: z.string().max(10).default('en'),
   level: z.enum(['Beginner', 'Intermediate', 'Advanced']).default('Intermediate'),
   sentences: z.array(sentenceSchema).optional().default([]),
+  restore: z.boolean().optional().default(false),
 })
 
 const updateLessonSchema = z.object({
@@ -73,11 +74,24 @@ lessonsRouter.get('/', async (c) => {
       .bind(userId)
       .all<LessonRow>()
 
+    const { results: deletedRows } = await db
+      .prepare('SELECT lesson_id as lessonId, video_id as videoId FROM deleted_lessons WHERE user_id = ?')
+      .bind(userId)
+      .all<{ lessonId: string; videoId: string | null }>()
+
+    const deletedIdSet = new Set<string>()
+    for (const row of deletedRows || []) {
+      if (row.lessonId) deletedIdSet.add(row.lessonId)
+      if (row.videoId) deletedIdSet.add(row.videoId)
+    }
+    const deletedIds = Array.from(deletedIdSet)
+
     const lessonRows = results || []
     if (lessonRows.length === 0) {
       return c.json({
         success: true,
         data: [],
+        deletedIds,
       })
     }
 
@@ -130,6 +144,7 @@ lessonsRouter.get('/', async (c) => {
     return c.json({
       success: true,
       data,
+      deletedIds,
     })
   } catch (err) {
     console.error('[API lessons:list error]', err)
@@ -229,6 +244,39 @@ lessonsRouter.post('/', async (c) => {
   const lessonId = data.id || `lesson-${crypto.randomUUID()}`
 
   try {
+    // Prevent stale devices from resurrecting a lesson deleted on another device unless restore=true
+    if (data.restore) {
+      await db
+        .prepare('DELETE FROM deleted_lessons WHERE user_id = ? AND (lesson_id = ? OR video_id = ?)')
+        .bind(userId, lessonId, data.videoId)
+        .run()
+    } else {
+      const tombstone = await db
+        .prepare(
+          'SELECT lesson_id FROM deleted_lessons WHERE user_id = ? AND (lesson_id = ? OR video_id = ?) LIMIT 1'
+        )
+        .bind(userId, lessonId, data.videoId)
+        .first<{ lesson_id: string }>()
+      if (tombstone) {
+        return c.json(
+          {
+            success: true,
+            skippedDeleted: true,
+            data: {
+              id: lessonId,
+              videoId: data.videoId,
+              title: data.title,
+              description: data.description,
+              language: data.language,
+              level: data.level,
+              sentenceCount: 0,
+            },
+          },
+          200
+        )
+      }
+    }
+
     // Parameterized query to insert or update lesson (idempotent upsert)
     await db
       .prepare(
@@ -377,20 +425,40 @@ lessonsRouter.put('/:id', async (c) => {
   }
 })
 
-// DELETE /:id - Delete a lesson and all cascade items
+// DELETE /:id - Delete a lesson, record cross-device cloud tombstone, and cascade delete items
 lessonsRouter.delete('/:id', async (c) => {
   const userId = c.get('userId')
-  const lessonId = c.req.param('id')
+  const lessonIdOrVideoId = decodeURIComponent(c.req.param('id')).trim()
   const db = c.env.DB
 
   try {
-    // Verify existence & ownership
-    const existing = await db
-      .prepare('SELECT user_id FROM lessons WHERE id = ?')
-      .bind(lessonId)
-      .first<{ user_id: string }>()
+    // Verify existence & ownership (match by lesson id first, then by video_id for current user)
+    let existing = await db
+      .prepare('SELECT id, user_id, video_id FROM lessons WHERE id = ?')
+      .bind(lessonIdOrVideoId)
+      .first<{ id: string; user_id: string; video_id: string }>()
 
     if (!existing) {
+      existing = await db
+        .prepare('SELECT id, user_id, video_id FROM lessons WHERE video_id = ? AND user_id = ?')
+        .bind(lessonIdOrVideoId, userId)
+        .first<{ id: string; user_id: string; video_id: string }>()
+    }
+
+    if (!existing) {
+      // If already tombstoned for this user, treat idempotently as success
+      const alreadyDeleted = await db
+        .prepare(
+          'SELECT lesson_id FROM deleted_lessons WHERE user_id = ? AND (lesson_id = ? OR video_id = ?) LIMIT 1'
+        )
+        .bind(userId, lessonIdOrVideoId, lessonIdOrVideoId)
+        .first<{ lesson_id: string }>()
+      if (alreadyDeleted) {
+        return c.json({
+          success: true,
+          message: 'Lesson already deleted',
+        })
+      }
       return c.json({ success: false, error: 'Lesson not found' }, 404)
     }
 
@@ -398,10 +466,18 @@ lessonsRouter.delete('/:id', async (c) => {
       return c.json({ success: false, error: 'Forbidden: You do not own this lesson' }, 403)
     }
 
-    await db
-      .prepare('DELETE FROM lessons WHERE id = ? AND user_id = ?')
-      .bind(lessonId, userId)
-      .run()
+    await db.batch([
+      db.prepare('DELETE FROM lessons WHERE id = ? AND user_id = ?').bind(existing.id, userId),
+      db
+        .prepare(
+          `INSERT INTO deleted_lessons (user_id, lesson_id, video_id, deleted_at)
+           VALUES (?, ?, ?, datetime('now'))
+           ON CONFLICT(user_id, lesson_id) DO UPDATE SET
+             video_id = COALESCE(excluded.video_id, deleted_lessons.video_id),
+             deleted_at = datetime('now')`
+        )
+        .bind(userId, existing.id, existing.video_id || null),
+    ])
 
     return c.json({
       success: true,

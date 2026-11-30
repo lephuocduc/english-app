@@ -486,7 +486,14 @@ export const storage = {
     }
     this.saveVideos(updated)
 
-    // Mirror to Cloudflare D1 API in background if online
+    // Mirror to Cloudflare D1 API in background if online (explicit user add restores if previously deleted)
+    const deletedSet = this.loadDeletedVideos()
+    if (deletedSet.has(video.id) || deletedSet.has(video.videoId)) {
+      deletedSet.delete(video.id)
+      deletedSet.delete(video.videoId)
+      safeSetItem(STORAGE_KEYS.DELETED_VIDEOS, Array.from(deletedSet))
+    }
+
     if (typeof window !== 'undefined' && typeof fetch === 'function') {
       apiClient
         .createLesson({
@@ -497,6 +504,7 @@ export const storage = {
           language: video.language,
           level: video.level,
           sentences: video.sentences,
+          restore: true,
         })
         .catch(() => { })
     }
@@ -583,6 +591,11 @@ export const storage = {
       if (!force && (deletedVideos.has(preset.id) || deletedVideos.has(preset.videoId))) {
         continue
       }
+      if (force && (deletedVideos.has(preset.id) || deletedVideos.has(preset.videoId))) {
+        deletedVideos.delete(preset.id)
+        deletedVideos.delete(preset.videoId)
+        safeSetItem(STORAGE_KEYS.DELETED_VIDEOS, Array.from(deletedVideos))
+      }
       toAdd.push(preset)
       if (typeof window !== 'undefined' && typeof fetch === 'function') {
         apiClient
@@ -594,6 +607,7 @@ export const storage = {
             language: preset.language,
             level: preset.level,
             sentences: preset.sentences,
+            restore: force,
           })
           .catch(() => { })
       }
@@ -618,13 +632,27 @@ export const storage = {
     }
 
     try {
-      const [cloudLessons, cloudVocab] = await Promise.all([
-        apiClient.listLessons(),
+      const [lessonsMeta, cloudVocab] = await Promise.all([
+        apiClient.listLessonsWithMeta(),
         apiClient.listVocabulary(),
       ])
+      const cloudLessons = lessonsMeta.lessons
+      const cloudDeletedIds = lessonsMeta.deletedIds
 
       const local = this.loadVideos() || []
       const deletedVideos = this.loadDeletedVideos()
+      if (cloudDeletedIds.length > 0) {
+        let changed = false
+        for (const delId of cloudDeletedIds) {
+          if (delId && !deletedVideos.has(delId)) {
+            deletedVideos.add(delId)
+            changed = true
+          }
+        }
+        if (changed) {
+          safeSetItem(STORAGE_KEYS.DELETED_VIDEOS, Array.from(deletedVideos))
+        }
+      }
       const mergedMap = new Map<string, YouTubeVideo>()
 
       // 1. Seed with cloud lessons (excluding dummy IDs and deleted tombstones)
@@ -644,8 +672,11 @@ export const storage = {
         })
       }
 
-      // 2. Merge local lessons, preserving better titles & richer sentences
+      // 2. Merge local lessons, skipping any lesson deleted on this or another device
       for (const l of local) {
+        if (deletedVideos.has(l.id) || deletedVideos.has(l.videoId)) {
+          continue
+        }
         const existing =
           mergedMap.get(l.id) ||
           Array.from(mergedMap.values()).find((x) => x.videoId === l.videoId)

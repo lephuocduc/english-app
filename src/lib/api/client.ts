@@ -115,9 +115,18 @@ export class ApiClient {
   }
 
   // --- Lessons Endpoints ---
-  async listLessons(): Promise<Lesson[]> {
+  async listLessonsWithMeta(): Promise<{ lessons: Lesson[]; deletedIds: string[] }> {
     const res = await this.request<Lesson[]>('/lessons')
-    return res.success && res.data ? res.data : []
+    const deletedIds = (res as unknown as { deletedIds?: string[] }).deletedIds
+    return {
+      lessons: res.success && res.data ? res.data : [],
+      deletedIds: Array.isArray(deletedIds) ? deletedIds : [],
+    }
+  }
+
+  async listLessons(): Promise<Lesson[]> {
+    const { lessons } = await this.listLessonsWithMeta()
+    return lessons
   }
 
   async getLesson(id: string): Promise<Lesson | null> {
@@ -133,6 +142,7 @@ export class ApiClient {
     language?: string
     level?: string
     sentences?: SentenceSegment[]
+    restore?: boolean
   }): Promise<{ id: string } | null> {
     const res = await this.request<{ id: string }>('/lessons', {
       method: 'POST',

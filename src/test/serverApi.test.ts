@@ -519,6 +519,58 @@ describe('ListenFlow Cloudflare D1 & Hono API', () => {
       expect(listAfterJson.data.some((v) => v.id === vocabId)).toBe(false)
     })
 
+    it('records deleted lesson tombstones in D1, returns deletedIds in GET /api/lessons, and blocks stale resurrection', async () => {
+      const syncUser = 'test-user-tombstone'
+      const createRes = await makeRequest('/api/lessons', {
+        method: 'POST',
+        headers: { 'x-user-id': syncUser },
+        body: {
+          id: 'lesson-del-sync-1',
+          videoId: 'audio-del-sync-1',
+          title: 'Lesson To Delete Cross-Device',
+        },
+      })
+      expect(createRes.status).toBe(201)
+
+      // Delete on Device A
+      const delRes = await makeRequest('/api/lessons/lesson-del-sync-1', {
+        method: 'DELETE',
+        headers: { 'x-user-id': syncUser },
+      })
+      expect(delRes.status).toBe(200)
+
+      // Device B lists lessons -> receives empty data + deletedIds containing both lessonId and videoId
+      const listRes = await makeRequest('/api/lessons', {
+        headers: { 'x-user-id': syncUser },
+      })
+      expect(listRes.status).toBe(200)
+      const listJson = (await listRes.json()) as { data: unknown[]; deletedIds: string[] }
+      expect(listJson.data).toHaveLength(0)
+      expect(listJson.deletedIds).toContain('lesson-del-sync-1')
+      expect(listJson.deletedIds).toContain('audio-del-sync-1')
+
+      // Stale Device B tries to re-upload the deleted lesson without restore=true -> blocked!
+      const staleRes = await makeRequest('/api/lessons', {
+        method: 'POST',
+        headers: { 'x-user-id': syncUser },
+        body: {
+          id: 'lesson-del-sync-1',
+          videoId: 'audio-del-sync-1',
+          title: 'Lesson To Delete Cross-Device',
+        },
+      })
+      expect(staleRes.status).toBe(200)
+      const staleJson = (await staleRes.json()) as { skippedDeleted?: boolean }
+      expect(staleJson.skippedDeleted).toBe(true)
+
+      // Lesson must remain deleted in D1
+      const listAfterStale = await makeRequest('/api/lessons', {
+        headers: { 'x-user-id': syncUser },
+      })
+      const afterJson = (await listAfterStale.json()) as { data: unknown[] }
+      expect(afterJson.data).toHaveLength(0)
+    })
+
     it('persists FSRS scheduling fields, filters dueOnly cards, and stores review_logs', async () => {
       const pastDue = new Date(Date.now() - 60_000).toISOString()
       const futureDue = new Date(Date.now() + 5 * 86_400_000).toISOString()
