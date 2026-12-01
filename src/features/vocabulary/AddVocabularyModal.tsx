@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { X, Plus, Sparkles, Loader2, BookmarkPlus } from 'lucide-react'
 import type { VocabularyItem } from '../../types'
 import { createInitialFSRSFields } from '../../lib/srs/fsrsEngine'
+import { apiClient } from '../../lib/api/client'
 import { translateToVietnamese } from '../../lib/translation/translator'
 import {
   POS_OPTIONS,
@@ -26,6 +27,7 @@ export const AddVocabularyModal: React.FC<AddVocabularyModalProps> = ({
 }) => {
   const [word, setWord] = useState('')
   const [partOfSpeech, setPartOfSpeech] = useState('')
+  const [englishDefinition, setEnglishDefinition] = useState('')
   const [meaning, setMeaning] = useState('')
   const [contextSentence, setContextSentence] = useState('')
   const [contextSentenceTranslation, setContextSentenceTranslation] = useState('')
@@ -36,6 +38,7 @@ export const AddVocabularyModal: React.FC<AddVocabularyModalProps> = ({
     if (isOpen) {
       setWord('')
       setPartOfSpeech('')
+      setEnglishDefinition('')
       setMeaning('')
       setContextSentence('')
       setContextSentenceTranslation('')
@@ -43,16 +46,28 @@ export const AddVocabularyModal: React.FC<AddVocabularyModalProps> = ({
     }
   }, [isOpen])
 
-  // Auto-translate word when user finishes typing word
+  // Auto-translate word using context sentence when available (returns POS + Anh-Anh + Anh-Việt)
   const handleAutoTranslate = async () => {
     if (!word.trim()) return
     setIsTranslating(true)
     try {
-      const transWord = await translateToVietnamese(word.trim())
-      if (transWord) {
-        const parsed = parseMeaningWithPos(transWord)
-        if (parsed.pos) setPartOfSpeech(parsed.pos)
-        setMeaning(parsed.text)
+      const contextual = await apiClient
+        .defineWordInContext(word.trim(), contextSentence.trim())
+        .catch(() => null)
+
+      if (contextual && (contextual.englishDefinition || contextual.vietnameseMeaning)) {
+        if (contextual.pos) setPartOfSpeech(contextual.pos)
+        if (contextual.englishDefinition) setEnglishDefinition(contextual.englishDefinition)
+        if (contextual.vietnameseMeaning) setMeaning(contextual.vietnameseMeaning)
+      }
+
+      if (!contextual?.vietnameseMeaning) {
+        const transWord = await translateToVietnamese(word.trim())
+        if (transWord) {
+          const parsed = parseMeaningWithPos(transWord)
+          if (parsed.pos && !contextual?.pos) setPartOfSpeech(parsed.pos)
+          setMeaning(parsed.text)
+        }
       }
 
       if (contextSentence.trim() && !contextSentenceTranslation.trim()) {
@@ -77,6 +92,7 @@ export const AddVocabularyModal: React.FC<AddVocabularyModalProps> = ({
       id: `vocab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       word: word.trim(),
       meaning: formattedMeaning || undefined,
+      englishDefinition: englishDefinition.trim() || undefined,
       contextSentence: contextSentence.trim() || `Example with ${word.trim()}`,
       contextSentenceTranslation: contextSentenceTranslation.trim() || undefined,
       timestamp: 0,
@@ -190,6 +206,19 @@ export const AddVocabularyModal: React.FC<AddVocabularyModalProps> = ({
                 className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-indigo-600 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-white"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              English - English Definition (Anh - Anh):
+            </label>
+            <input
+              type="text"
+              value={englishDefinition}
+              onChange={(e) => setEnglishDefinition(e.target.value)}
+              placeholder="e.g. happening quickly and by a large amount in this context..."
+              className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-indigo-600 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-white"
+            />
           </div>
 
           <div>

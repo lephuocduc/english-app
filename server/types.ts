@@ -30,7 +30,13 @@ export interface AiBinding {
     model: string,
     input: Record<string, unknown>,
     options?: { returnRawResponse?: boolean }
-  ): Promise<Response | ReadableStream<Uint8Array> | ArrayBuffer | Uint8Array>
+  ): Promise<
+    | Response
+    | ReadableStream<Uint8Array>
+    | ArrayBuffer
+    | Uint8Array
+    | { response?: string; [key: string]: unknown }
+  >
 }
 
 export interface Env {

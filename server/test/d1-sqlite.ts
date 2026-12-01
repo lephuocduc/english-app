@@ -35,6 +35,9 @@ export function createTestD1Database(withSeed = false): D1Database {
   const migration9Path = join(process.cwd(), 'migrations', '0009_add_deleted_lessons_tombstones.sql')
   sqlite.exec(readFileSync(migration9Path, 'utf8'))
 
+  const migration10Path = join(process.cwd(), 'migrations', '0010_add_vocab_english_definition.sql')
+  sqlite.exec(readFileSync(migration10Path, 'utf8'))
+
   if (withSeed) {
     const seedPath = join(process.cwd(), 'migrations', 'seed.sql')
     const seedSql = readFileSync(seedPath, 'utf8')

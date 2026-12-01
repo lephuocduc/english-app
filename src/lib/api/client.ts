@@ -290,6 +290,27 @@ export class ApiClient {
     return res.success
   }
 
+  async defineWordInContext(
+    word: string,
+    contextSentence?: string
+  ): Promise<{
+    word: string
+    pos: string
+    englishDefinition: string
+    vietnameseMeaning: string
+  } | null> {
+    const res = await this.request<{
+      word: string
+      pos: string
+      englishDefinition: string
+      vietnameseMeaning: string
+    }>('/vocabulary/contextual-define', {
+      method: 'POST',
+      body: JSON.stringify({ word, contextSentence: contextSentence || '' }),
+    })
+    return res.success && res.data ? res.data : null
+  }
+
   async deleteVocabulary(id: string): Promise<boolean> {
     const res = await this.request(`/vocabulary/${id}`, {
       method: 'DELETE',

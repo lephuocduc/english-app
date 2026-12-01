@@ -22,6 +22,7 @@ const saveVocabularySchema = z.object({
   id: z.string().optional(),
   word: z.string().min(1, 'Word is required').max(100).trim(),
   meaning: z.string().max(500).optional(),
+  englishDefinition: z.string().max(500).optional(),
   contextSentence: z.string().max(1000).default(''),
   contextSentenceTranslation: z.string().max(1000).optional(),
   timestamp: z.number().min(0).default(0),
@@ -56,6 +57,7 @@ interface VocabRow {
   id: string
   word: string
   meaning: string | null
+  englishDefinition: string | null
   contextSentence: string | null
   contextSentenceTranslation: string | null
   timestamp: number | null
@@ -113,6 +115,7 @@ vocabularyRouter.get('/', async (c) => {
   try {
     const sql = dueOnly
       ? `SELECT id, word, meaning,
+                english_definition as englishDefinition,
                 context_sentence as contextSentence,
                 context_sentence_translation as contextSentenceTranslation,
                 timestamp,
@@ -139,6 +142,7 @@ vocabularyRouter.get('/', async (c) => {
          WHERE user_id = ? AND COALESCE(mastered, 0) = 0 AND (due IS NULL OR due <= ?)
          ORDER BY due ASC, saved_at DESC`
       : `SELECT id, word, meaning,
+                english_definition as englishDefinition,
                 context_sentence as contextSentence,
                 context_sentence_translation as contextSentenceTranslation,
                 timestamp,
@@ -366,19 +370,20 @@ vocabularyRouter.post('/', async (c) => {
       vocabId = `vocab-${crypto.randomUUID()}`
     }
 
-    // Parameterized upsert including all FSRS fields
+    // Parameterized upsert including all FSRS fields & English-English definition
     await db
       .prepare(
         `INSERT INTO saved_vocabulary (
-          id, user_id, word, meaning, context_sentence, context_sentence_translation,
+          id, user_id, word, meaning, english_definition, context_sentence, context_sentence_translation,
           timestamp, video_id, lesson_title, saved_at,
           mastered, interval, ease_factor, repetitions, due_date, last_reviewed_at,
           due, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, learning_steps, state, last_review
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           word = excluded.word,
           meaning = COALESCE(excluded.meaning, saved_vocabulary.meaning),
+          english_definition = COALESCE(excluded.english_definition, saved_vocabulary.english_definition),
           context_sentence = excluded.context_sentence,
           context_sentence_translation = COALESCE(excluded.context_sentence_translation, saved_vocabulary.context_sentence_translation),
           timestamp = excluded.timestamp,
@@ -406,6 +411,7 @@ vocabularyRouter.post('/', async (c) => {
         userId,
         data.word,
         data.meaning || null,
+        data.englishDefinition || null,
         data.contextSentence,
         data.contextSentenceTranslation || null,
         data.timestamp,
@@ -466,6 +472,7 @@ vocabularyRouter.post('/', async (c) => {
           id: vocabId,
           word: data.word,
           meaning: data.meaning,
+          englishDefinition: data.englishDefinition,
           contextSentence: data.contextSentence,
           contextSentenceTranslation: data.contextSentenceTranslation,
           timestamp: data.timestamp,
@@ -496,6 +503,186 @@ vocabularyRouter.post('/', async (c) => {
     console.error('[API vocabulary:save error]', err)
     return c.json({ success: false, error: 'Failed to save vocabulary word' }, 500)
   }
+})
+
+const contextualDefineSchema = z.object({
+  word: z.string().min(1).max(100).trim(),
+  contextSentence: z.string().max(1000).optional().default(''),
+})
+
+function normalizePosCode(raw?: string): string {
+  const s = (raw || '').trim().toLowerCase()
+  if (s === 'noun' || s === 'n') return 'n'
+  if (s === 'verb' || s === 'v') return 'v'
+  if (s === 'adjective' || s === 'adj') return 'adj'
+  if (s === 'adverb' || s === 'adv') return 'adv'
+  if (s === 'phrase' || s === 'phr' || s === 'idiom') return 'phr'
+  if (s === 'preposition' || s === 'prep') return 'prep'
+  if (s === 'conjunction' || s === 'conj') return 'conj'
+  if (s === 'pronoun' || s === 'pron') return 'pron'
+  return ''
+}
+
+function extractJsonObject(raw: string): Record<string, unknown> | null {
+  const trimmed = raw.trim()
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)
+  const candidate = fenced ? fenced[1].trim() : trimmed
+  const firstBrace = candidate.indexOf('{')
+  const lastBrace = candidate.lastIndexOf('}')
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) return null
+  const slice = candidate.slice(firstBrace, lastBrace + 1)
+  try {
+    return JSON.parse(slice) as Record<string, unknown>
+  } catch {
+    try {
+      const cleaned = slice.replace(/,\s*}/g, '}').replace(/\r?\n/g, ' ')
+      return JSON.parse(cleaned) as Record<string, unknown>
+    } catch {
+      return null
+    }
+  }
+}
+
+function extractAiJsonObject(aiRes: unknown): Record<string, unknown> | null {
+  if (!aiRes || typeof aiRes !== 'object') return null
+  const record = aiRes as Record<string, unknown>
+  if (record.response && typeof record.response === 'object' && !Array.isArray(record.response)) {
+    return record.response as Record<string, unknown>
+  }
+  if (typeof record.response === 'string') {
+    const parsed = extractJsonObject(record.response)
+    if (parsed) return parsed
+  }
+  const choices = record.choices as Array<{ message?: { content?: string } }> | undefined
+  const content = choices?.[0]?.message?.content
+  if (typeof content === 'string') {
+    const parsed = extractJsonObject(content)
+    if (parsed) return parsed
+  }
+  return null
+}
+
+// POST /contextual-define - Context-aware POS, English-English definition, and Vietnamese meaning via Workers AI
+vocabularyRouter.post('/contextual-define', async (c) => {
+  let body: unknown
+  try {
+    body = await c.req.json()
+  } catch {
+    return c.json({ success: false, error: 'Invalid JSON request body' }, 400)
+  }
+
+  const parsed = contextualDefineSchema.safeParse(body)
+  if (!parsed.success) {
+    return c.json({ success: false, error: 'Validation failed' }, 400)
+  }
+
+  const { word, contextSentence } = parsed.data
+
+  // 1. Primary: Cloudflare Workers AI (true context-aware definition in this exact sentence!)
+  if (c.env?.AI) {
+    const prompt = contextSentence
+      ? `Analyze the English word "${word}" ONLY as it is used in this exact sentence: "${contextSentence}".
+Return ONLY a strict JSON object with these 3 keys:
+- "pos": exact part of speech in this sentence, one of "n", "v", "adj", "adv", "phr", "prep", "conj", "pron"
+- "englishDefinition": a clear, simple B1 English-English definition of what "${word}" means in this exact context (1 short sentence, max 16 words)
+- "vietnameseMeaning": accurate, natural Vietnamese translation of "${word}" in this exact context (concise, 2-8 words, NO literal/out-of-context meanings)`
+      : `Define the English word "${word}" in an IT / workplace context.
+Return ONLY a strict JSON object with these 3 keys:
+- "pos": one of "n", "v", "adj", "adv", "phr", "prep", "conj", "pron"
+- "englishDefinition": a clear, simple B1 English-English definition (1 short sentence, max 16 words)
+- "vietnameseMeaning": natural Vietnamese translation (2-8 words)`
+
+    const models = ['@cf/meta/llama-3.1-8b-instruct-fast', '@cf/meta/llama-3.1-8b-instruct']
+    for (const model of models) {
+      try {
+        const aiRes = await c.env.AI.run(model, {
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are a precise bilingual English-Vietnamese dictionary for IT professionals. Return ONLY a valid JSON object with keys "pos", "englishDefinition", and "vietnameseMeaning". Never include markdown or extra text.',
+            },
+            { role: 'user', content: prompt },
+          ],
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              type: 'object',
+              properties: {
+                pos: { type: 'string' },
+                englishDefinition: { type: 'string' },
+                vietnameseMeaning: { type: 'string' },
+              },
+              required: ['pos', 'englishDefinition', 'vietnameseMeaning'],
+            },
+          },
+          max_tokens: 220,
+          temperature: 0.1,
+        })
+
+        const obj = extractAiJsonObject(aiRes)
+        if (obj) {
+          const pos = normalizePosCode(String(obj.pos || ''))
+          const englishDefinition = String(obj.englishDefinition || '').trim()
+          const vietnameseMeaning = String(obj.vietnameseMeaning || '').trim()
+          if (englishDefinition && vietnameseMeaning) {
+            return c.json({
+              success: true,
+              data: {
+                word,
+                pos,
+                englishDefinition,
+                vietnameseMeaning,
+              },
+            })
+          }
+        }
+      } catch (err) {
+        console.warn(`[API vocabulary:contextual-define AI fallback ${model}]`, err)
+      }
+    }
+  }
+
+  // 2. Fallback: Free Dictionary API for English-English definition + POS
+  try {
+    const dictRes = await fetch(
+      `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.toLowerCase())}`
+    )
+    if (dictRes.ok) {
+      const entries = (await dictRes.json()) as Array<{
+        meanings?: Array<{
+          partOfSpeech?: string
+          definitions?: Array<{ definition?: string }>
+        }>
+      }>
+      const firstMeaning = entries?.[0]?.meanings?.[0]
+      const pos = normalizePosCode(firstMeaning?.partOfSpeech)
+      const englishDefinition = firstMeaning?.definitions?.[0]?.definition?.trim() || ''
+      if (englishDefinition) {
+        return c.json({
+          success: true,
+          data: {
+            word,
+            pos,
+            englishDefinition,
+            vietnameseMeaning: '',
+          },
+        })
+      }
+    }
+  } catch {
+    // ignore fallback network error
+  }
+
+  return c.json({
+    success: true,
+    data: {
+      word,
+      pos: '',
+      englishDefinition: '',
+      vietnameseMeaning: '',
+    },
+  })
 })
 
 // DELETE /:id - Delete a saved vocabulary item (verifying ownership or word match)

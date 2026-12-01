@@ -132,6 +132,7 @@ export interface VocabularyItem {
   id: string
   word: string
   meaning?: string
+  englishDefinition?: string
   contextSentence: string
   contextSentenceTranslation?: string
   timestamp: number

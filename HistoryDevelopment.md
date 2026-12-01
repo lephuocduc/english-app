@@ -16,6 +16,18 @@ Nhật ký phát triển tổng hợp từ `git log` của dự án **ListenFlow
 
 ## Nhật ký phát triển chi tiết
 
+### 2026-12-01 — Nghĩa từ vựng theo đúng ngữ cảnh (AI) & bố cục 4 phần trong tab Từ vựng
+
+- *(Contextual Vocabulary AI & 4-Part Card Layout)* — **Dịch nghĩa từ vựng theo đúng ngữ cảnh câu đang nghe & hiển thị chuẩn 4 phần**
+  - Tạo migration `migrations/0010_add_vocab_english_definition.sql` thêm cột `english_definition` vào bảng `saved_vocabulary` trên Cloudflare D1.
+  - Thêm endpoint `POST /api/vocabulary/contextual-define` (`server/routes/vocabulary.ts`) dùng Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`, có fallback Free Dictionary API) để xác định đúng **dạng từ (`N/V/ADJ/ADV/PHR/PREP...`)**, **nghĩa Anh - Anh** (trình độ B1 rõ ràng) và **nghĩa Anh - Việt sát ngữ cảnh câu ví dụ** (khắc phục triệt để lỗi dịch máy tách rời ngữ cảnh như `burst` → `"nổ tung"` hay `climbing` → `"leo núi"`).
+  - Thiết kế lại thẻ từ vựng trong `VocabularyView.tsx` và mặt sau `FlashcardReviewModal.tsx` theo đúng 4 phần:
+    1. **Từ tiếng Anh đang học — Dạng từ** (badge in hoa `N`, `V`, `ADJ`, `ADV`...)
+    2. **Dịch Anh - Anh** (`englishDefinition`)
+    3. **Dịch Anh - Việt** (nghĩa tiếng Việt theo ngữ cảnh)
+    4. **Đoạn ví dụ** (câu tiếng Anh có nút phát âm + bản dịch tiếng Việt)
+  - Cập nhật popover bấm lưu từ trong `DictationStudio.tsx` và `AddVocabularyModal.tsx` gọi tự động `apiClient.defineWordInContext()`; đồng thời cập nhật lại toàn bộ 8 từ vựng đã lưu trên D1 theo đúng ngữ cảnh.
+
 ### 2026-11-30 — Đồng bộ xóa bài nghe đa thiết bị, Giữ giọng UK tiêu chuẩn & Thêm 4 bài B1 tối ưu (B1 | 11–14)
 
 - *(Adaptive B1 Lessons 13 & 14)* — **Thêm 2 bài hội thoại B1 mới (`B1 | 13` Live Search & Cache Rate Limits, `B1 | 14` Scheduled Firewall Rule Change & Audit Guide)** tối ưu theo hồ sơ ẩn (lồng ghép `milliseconds`, `even though`, `live`, `rate`, `writes`, `reminder`, `older`, `saved`, `approved`, `detailed`, `doubled`, `scheduled`, `reloaded`, `show`) và đẩy trực tiếp lên D1.

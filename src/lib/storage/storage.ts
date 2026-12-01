@@ -842,6 +842,7 @@ export const storage = {
             ...cloudMatch,
             ...v,
             meaning: v.meaning || cloudMatch.meaning || '',
+            englishDefinition: v.englishDefinition || cloudMatch.englishDefinition || undefined,
             contextSentence: v.contextSentence || cloudMatch.contextSentence || '',
             contextSentenceTranslation:
               v.contextSentenceTranslation || cloudMatch.contextSentenceTranslation,

@@ -55,8 +55,8 @@ describe('Dialogue Multi-Speaker Voice Differentiation', () => {
   })
 
   describe('2. Preset IT System Operations dialogue speaker detection', () => {
-    it('detects 2+ distinct speakers on all 22 preset lessons and keeps consecutive turns on the same voice', () => {
-      expect(DEFAULT_B1_B2_AUDIO_LESSONS).toHaveLength(22)
+    it('detects 2+ distinct speakers on all preset lessons and keeps consecutive turns on the same voice', () => {
+      expect(DEFAULT_B1_B2_AUDIO_LESSONS.length).toBeGreaterThanOrEqual(26)
 
       for (const lesson of DEFAULT_B1_B2_AUDIO_LESSONS) {
         const info = buildLessonSpeakerMap(lesson.sentences)

@@ -81,6 +81,7 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
       return (
         item.word.toLowerCase().includes(q) ||
         (item.meaning && item.meaning.toLowerCase().includes(q)) ||
+        (item.englishDefinition && item.englishDefinition.toLowerCase().includes(q)) ||
         item.contextSentence.toLowerCase().includes(q) ||
         (item.contextSentenceTranslation &&
           item.contextSentenceTranslation.toLowerCase().includes(q))
@@ -322,7 +323,7 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
                 className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs hover:border-indigo-200 dark:hover:border-indigo-800 hover:shadow-sm transition flex flex-col justify-between space-y-3 relative group"
               >
                 <div className="space-y-2.5">
-                  {/* Top Word header with pronunciation, mastered toggle, and delete */}
+                  {/* 1. Word - Part of Speech (N, V, ADJ, ADV...) + Pronounce + Delete */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="text-base font-bold text-indigo-950 dark:text-indigo-300 capitalize font-serif tracking-tight">
@@ -330,10 +331,10 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
                       </h4>
                       {parsedMeaning.pos && (
                         <span
-                          title={POS_LABELS[parsedMeaning.pos] || parsedMeaning.pos}
-                          className="px-1.5 py-0.5 rounded-md bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 text-[10px] font-bold lowercase"
+                          title={POS_LABELS[parsedMeaning.pos] || parsedMeaning.pos.toUpperCase()}
+                          className="px-2 py-0.5 rounded-md bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 text-[10px] font-extrabold uppercase tracking-wide"
                         >
-                          {parsedMeaning.pos}
+                          {parsedMeaning.pos.toUpperCase()}
                         </span>
                       )}
                       <button
@@ -342,11 +343,34 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
                         title="Pronounce word"
                         className="p-1 text-slate-400 dark:text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded transition cursor-pointer"
                       >
-                        <Volume2 className="w-3.5 h-3.5" />
+                        <Volume2 className="w-4 h-4" />
                       </button>
                     </div>
 
                     <div className="flex items-center gap-1">
+                      {/* FSRS Status Badge */}
+                      {item.mastered ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 rounded-lg text-[10px] font-bold">
+                          <Check className="w-2.5 h-2.5" /> Mastered
+                        </span>
+                      ) : due ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 rounded-lg text-[10px] font-bold border border-amber-300/60 dark:border-amber-800">
+                          <Clock className="w-2.5 h-2.5" />
+                          {(item.state ?? 0) === 0 && !(item.reps ?? item.repetitions) ? 'Mới' : 'Đến hạn'}
+                        </span>
+                      ) : (
+                        <span
+                          title={
+                            item.stability
+                              ? `FSRS: ${FSRS_STATE_LABELS[item.state ?? 2]} • Độ bền trí nhớ ${item.stability.toFixed(1)} ngày • Độ khó ${(item.difficulty ?? 0).toFixed(1)}/10`
+                              : undefined
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded-lg text-[10px] font-semibold"
+                        >
+                          {getNextReviewBadgeText(item)}
+                        </span>
+                      )}
+
                       {/* Delete button with confirmation */}
                       <button
                         type="button"
@@ -359,41 +383,28 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
                     </div>
                   </div>
 
-                  {/* SRS Badges & Meaning tag */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {/* Meaning tag */}
-                    {parsedMeaning.text && (
-                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs font-semibold">
-                        <span>Meaning:</span>
-                        <strong className="font-bold">{parsedMeaning.text}</strong>
+                  {/* 2. English-English definition & 3. English-Vietnamese contextual meaning */}
+                  <div className="space-y-1.5">
+                    {item.englishDefinition && (
+                      <div className="px-2.5 py-1.5 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-200 border border-indigo-200/70 dark:border-indigo-800/70 rounded-xl text-xs leading-relaxed">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mr-1.5">
+                          Anh - Anh:
+                        </span>
+                        <span>{item.englishDefinition}</span>
                       </div>
                     )}
 
-                    {/* FSRS Status Badge */}
-                    {item.mastered ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 rounded-lg text-[10px] font-bold">
-                        <Check className="w-2.5 h-2.5" /> Mastered
-                      </span>
-                    ) : due ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 rounded-lg text-[10px] font-bold border border-amber-300/60 dark:border-amber-800">
-                        <Clock className="w-2.5 h-2.5" />
-                        {(item.state ?? 0) === 0 && !(item.reps ?? item.repetitions) ? 'Mới • Đến hạn' : 'Đến hạn'}
-                      </span>
-                    ) : (
-                      <span
-                        title={
-                          item.stability
-                            ? `FSRS: ${FSRS_STATE_LABELS[item.state ?? 2]} • Độ bền trí nhớ ${item.stability.toFixed(1)} ngày • Độ khó ${(item.difficulty ?? 0).toFixed(1)}/10`
-                            : undefined
-                        }
-                        className="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded-lg text-[10px] font-semibold"
-                      >
-                        {getNextReviewBadgeText(item)}
-                      </span>
+                    {parsedMeaning.text && (
+                      <div className="px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs leading-relaxed">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mr-1.5">
+                          Anh - Việt:
+                        </span>
+                        <strong className="font-bold">{parsedMeaning.text}</strong>
+                      </div>
                     )}
                   </div>
 
-                  {/* Context sentence from video and translation */}
+                  {/* 4. Example context sentence and Vietnamese translation */}
                   <div className="bg-slate-50 dark:bg-slate-800/80 p-3 rounded-xl border border-slate-100 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 leading-relaxed space-y-2">
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-0.5">

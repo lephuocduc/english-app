@@ -201,6 +201,37 @@ describe('VocabularyView & Flashcard Anki SRS Integration Tests', () => {
       mockVocabList[0].contextSentence
     )
   })
+
+  it('renders 4-part contextual vocabulary layout: Word - POS, Anh - Anh, Anh - Việt, and example sentence', () => {
+    const contextualItem: VocabularyItem = {
+      id: 'v-ctx-1',
+      word: 'sharply',
+      meaning: '(adv) một cách mạnh mẽ, đột ngột',
+      englishDefinition: 'suddenly and by a large amount',
+      contextSentence: 'And cache writes dropped sharply because customers are getting saved results cleanly again.',
+      contextSentenceTranslation: 'Và lượt ghi cache đã giảm mạnh vì khách hàng lại nhận được kết quả đã lưu một cách ổn định.',
+      timestamp: 12,
+      videoId: 'audio-13',
+      lessonTitle: 'B1 | 13. Live Search',
+      savedAt: '2026-12-01T00:00:00Z',
+      mastered: false,
+    }
+
+    render(
+      <VocabularyView
+        vocabularyList={[contextualItem]}
+        onRemoveVocabulary={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('sharply')).toBeInTheDocument()
+    expect(screen.getByText('ADV')).toBeInTheDocument()
+    expect(screen.getByText('Anh - Anh:')).toBeInTheDocument()
+    expect(screen.getByText('suddenly and by a large amount')).toBeInTheDocument()
+    expect(screen.getByText('Anh - Việt:')).toBeInTheDocument()
+    expect(screen.getByText('một cách mạnh mẽ, đột ngột')).toBeInTheDocument()
+    expect(screen.getByText(/cache writes dropped sharply/i)).toBeInTheDocument()
+  })
 })
 
 describe('FlashcardReviewModal Component', () => {

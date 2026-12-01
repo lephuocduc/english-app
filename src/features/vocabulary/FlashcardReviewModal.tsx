@@ -467,19 +467,28 @@ export const FlashcardReviewModal: React.FC<FlashcardReviewModalProps> = ({
                     </div>
                   )}
 
-                  {/* Flipped Back Side: Vietnamese Meaning & Translation */}
+                  {/* Flipped Back Side: POS + English-English + Vietnamese Meaning & Translation */}
                   {isFlipped ? (
-                    <div className="space-y-3 pt-2 animate-fade-in">
+                    <div className="space-y-2.5 pt-2 animate-fade-in max-w-lg mx-auto">
+                      {currentCard.englishDefinition && (
+                        <div className="px-3.5 py-2 bg-indigo-50/80 dark:bg-indigo-950/50 text-indigo-950 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 rounded-2xl text-xs sm:text-sm leading-relaxed">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mr-1.5">
+                            Anh - Anh:
+                          </span>
+                          <span>{currentCard.englishDefinition}</span>
+                        </div>
+                      )}
+
                       {currentCard.meaning && (() => {
                         const parsed = parseMeaningWithPos(currentCard.meaning)
                         return (
                           <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 rounded-2xl text-base sm:text-lg font-bold shadow-2xs">
                             {parsed.pos && (
                               <span
-                                title={POS_LABELS[parsed.pos] || parsed.pos}
-                                className="px-2 py-0.5 rounded-lg bg-violet-100 dark:bg-violet-900/70 text-violet-800 dark:text-violet-200 text-xs font-bold lowercase"
+                                title={POS_LABELS[parsed.pos] || parsed.pos.toUpperCase()}
+                                className="px-2 py-0.5 rounded-lg bg-violet-100 dark:bg-violet-900/70 text-violet-800 dark:text-violet-200 text-xs font-extrabold uppercase"
                               >
-                                {parsed.pos}
+                                {parsed.pos.toUpperCase()}
                               </span>
                             )}
                             <span>{parsed.text}</span>

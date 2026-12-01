@@ -76,7 +76,8 @@ interface DictationStudioProps {
     contextSentence: string,
     timestamp: number,
     meaning?: string,
-    contextSentenceTranslation?: string
+    contextSentenceTranslation?: string,
+    englishDefinition?: string
   ) => void
   onAddSegment?: (segment: { startTime: number; endTime: number; text: string; translation?: string }) => void
   onImportTranscript?: (segments: SentenceSegment[], sourceName?: string) => void
@@ -205,6 +206,7 @@ export const DictationStudio: React.FC<DictationStudioProps> = ({
   )
   const [isTranslatingSegment, setIsTranslatingSegment] = useState(false)
   const [wordTranslation, setWordTranslation] = useState<string>('')
+  const [wordEnglishDef, setWordEnglishDef] = useState<string>('')
   const [contextTranslation, setContextTranslation] = useState<string>('')
   const [isTranslatingVocab, setIsTranslatingVocab] = useState(false)
 
@@ -214,10 +216,11 @@ export const DictationStudio: React.FC<DictationStudioProps> = ({
     setIsTranslatingSegment(false)
   }, [currentSegment?.id, currentSegment?.translation])
 
-  // Automatically fetch translation for selected word and its sentence from video
+  // Automatically fetch contextual POS + English-English + Vietnamese meaning for selected word in this exact sentence
   useEffect(() => {
     if (!selectedWordToBookmark || !currentSegment) {
       setWordTranslation('')
+      setWordEnglishDef('')
       setContextTranslation('')
       return
     }
@@ -227,16 +230,32 @@ export const DictationStudio: React.FC<DictationStudioProps> = ({
 
     let isCurrent = true
     setIsTranslatingVocab(true)
+    setWordTranslation('')
+    setWordEnglishDef('')
 
     const knownSentenceTrans = currentSegment.translation || segmentTranslation
     const sentencePromise = knownSentenceTrans
       ? Promise.resolve(knownSentenceTrans)
       : translateToVietnamese(fullDisplaySentence)
 
-    Promise.all([translateToVietnamese(cleaned), sentencePromise])
-      .then(([wTrans, sTrans]) => {
+    const contextualPromise = apiClient
+      .defineWordInContext(cleaned, currentSegment.text)
+      .catch(() => null)
+
+    Promise.all([contextualPromise, sentencePromise])
+      .then(async ([ctxDef, sTrans]) => {
         if (!isCurrent) return
-        setWordTranslation(wTrans || '')
+        let resolvedMeaning = ''
+        if (ctxDef?.vietnameseMeaning) {
+          resolvedMeaning = ctxDef.pos
+            ? `(${ctxDef.pos}) ${ctxDef.vietnameseMeaning}`
+            : ctxDef.vietnameseMeaning
+        } else {
+          resolvedMeaning = (await translateToVietnamese(cleaned)) || ''
+        }
+        if (!isCurrent) return
+        setWordTranslation(resolvedMeaning)
+        setWordEnglishDef(ctxDef?.englishDefinition || '')
         setContextTranslation(sTrans || '')
         if (sTrans && !segmentTranslation) {
           setSegmentTranslation(sTrans)
@@ -437,7 +456,8 @@ export const DictationStudio: React.FC<DictationStudioProps> = ({
       currentSegment.text,
       currentSegment.startTime,
       wordTranslation.trim() || undefined,
-      contextTranslation.trim() || undefined
+      contextTranslation.trim() || undefined,
+      wordEnglishDef.trim() || undefined
     )
     setBookmarkSuccess(true)
     setTimeout(() => setBookmarkSuccess(false), 2500)
@@ -1638,11 +1658,11 @@ export const DictationStudio: React.FC<DictationStudioProps> = ({
                       </span>
                       {isTranslatingVocab && !wordTranslation ? (
                         <span className="text-[11px] text-indigo-600 dark:text-indigo-400 flex items-center gap-1 font-medium">
-                          <Loader2 className="w-3 h-3 animate-spin" /> Translating word...
+                          <Loader2 className="w-3 h-3 animate-spin" /> Đang dịch theo ngữ cảnh...
                         </span>
                       ) : wordTranslation ? (
                         <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold text-xs">
-                          Meaning: {wordTranslation}
+                          Anh - Việt: {wordTranslation}
                         </span>
                       ) : null}
                     </div>
@@ -1665,6 +1685,15 @@ export const DictationStudio: React.FC<DictationStudioProps> = ({
                       </button>
                     </div>
                   </div>
+
+                  {wordEnglishDef && (
+                    <div className="px-2.5 py-1.5 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-200 border border-indigo-200/70 dark:border-indigo-800/70 rounded-lg text-xs">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mr-1.5">
+                        Anh - Anh:
+                      </span>
+                      <span>{wordEnglishDef}</span>
+                    </div>
+                  )}
 
                   {/* Video context example sentence and its translation */}
                   <div className="bg-slate-50/80 dark:bg-slate-800/80 p-2.5 rounded-lg border border-slate-200/70 dark:border-slate-700 space-y-1 text-slate-700 dark:text-slate-300">

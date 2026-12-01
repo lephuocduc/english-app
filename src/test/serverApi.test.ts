@@ -656,6 +656,69 @@ describe('ListenFlow Cloudflare D1 & Hono API', () => {
       expect(logsJson.data[0].card_id).toBe(dueJson.data.id)
       expect(logsJson.data[0].rating).toBe(3)
     })
+
+    it('persists englishDefinition and returns contextual definitions via POST /api/vocabulary/contextual-define', async () => {
+      const saveRes = await makeRequest('/api/vocabulary', {
+        method: 'POST',
+        headers: { 'x-user-id': user },
+        body: {
+          word: 'burst',
+          meaning: '(n) đợt tăng đột biến (lưu lượng/yêu cầu)',
+          englishDefinition: 'a sudden short increase in traffic or requests',
+          contextSentence: 'Let us restore the approved ten minute cache lifetime and raise the burst rate slightly.',
+        },
+      })
+      expect(saveRes.status).toBe(201)
+      const saveJson = (await saveRes.json()) as {
+        data: { id: string; englishDefinition: string | null }
+      }
+      expect(saveJson.data.englishDefinition).toBe('a sudden short increase in traffic or requests')
+
+      const listRes = await makeRequest('/api/vocabulary', {
+        headers: { 'x-user-id': user },
+      })
+      expect(listRes.status).toBe(200)
+      const listJson = (await listRes.json()) as {
+        data: Array<{ id: string; englishDefinition: string | null }>
+      }
+      const saved = listJson.data.find((v) => v.id === saveJson.data.id)
+      expect(saved?.englishDefinition).toBe('a sudden short increase in traffic or requests')
+
+      // Test contextual-define with mocked Cloudflare Workers AI binding
+      const mockAi = {
+        run: async () => ({
+          response: JSON.stringify({
+            pos: 'n',
+            englishDefinition: 'a sudden brief spike in requests or network traffic',
+            vietnameseMeaning: 'đợt tăng đột biến (lưu lượng/yêu cầu)',
+          }),
+        }),
+      }
+      const defineRes = await makeRequest('/api/vocabulary/contextual-define', {
+        method: 'POST',
+        headers: { 'x-user-id': user },
+        env: { AI: mockAi },
+        body: {
+          word: 'burst',
+          contextSentence: 'Let us restore the approved ten minute cache lifetime and raise the burst rate slightly.',
+        },
+      })
+      expect(defineRes.status).toBe(200)
+      const defineJson = (await defineRes.json()) as {
+        success: boolean
+        data: {
+          pos: string
+          englishDefinition: string
+          vietnameseMeaning: string
+          formattedMeaning: string
+          source: string
+        }
+      }
+      expect(defineJson.success).toBe(true)
+      expect(defineJson.data.pos).toBe('n')
+      expect(defineJson.data.englishDefinition).toBe('a sudden brief spike in requests or network traffic')
+      expect(defineJson.data.vietnameseMeaning).toBe('đợt tăng đột biến (lưu lượng/yêu cầu)')
+    })
   })
 
   describe('8. Edge Cases, Failure Handling & Security', () => {

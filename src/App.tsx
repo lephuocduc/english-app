@@ -1211,13 +1211,14 @@ export function App() {
     })
   }
 
-  // Vocabulary bookmarking with specific word translation and video example sentence translation
+  // Vocabulary bookmarking with contextual POS, English-English definition, Vietnamese meaning, and sentence translation
   const handleBookmarkVocabulary = (
     word: string,
     contextSentence: string,
     timestamp: number,
     meaning?: string,
-    contextSentenceTranslation?: string
+    contextSentenceTranslation?: string,
+    englishDefinition?: string
   ) => {
     if (!activeLesson) return
 
@@ -1228,6 +1229,7 @@ export function App() {
       id: `vocab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       word,
       meaning: resolvedMeaning,
+      englishDefinition: englishDefinition?.trim() || undefined,
       contextSentence,
       contextSentenceTranslation,
       timestamp,
