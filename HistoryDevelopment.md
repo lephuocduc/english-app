@@ -16,8 +16,13 @@ Nhật ký phát triển tổng hợp từ `git log` của dự án **ListenFlow
 
 ## Nhật ký phát triển chi tiết
 
-### 2026-12-01 — Nghĩa từ vựng theo đúng ngữ cảnh (AI) & bố cục 4 phần trong tab Từ vựng
+### 2026-12-01 — Đọc có cảm xúc theo ngữ cảnh câu (Neural TTS + Prosody) & Nghĩa từ vựng theo ngữ cảnh (AI)
 
+- *(Contextual Emotional Neural TTS — Level 1)* — **Nâng cấp giọng đọc hội thoại có cảm xúc tự nhiên theo ngữ cảnh từng câu**
+  - Nâng cấp `/api/tts` ([tts.ts](file:///e:/ListenFlow/server/routes/tts.ts)) dùng **Cloudflare Workers AI Neural Voices** miễn phí & ổn định (có Edge Cache `v4-neural` & fallback Google TTS):
+    - **UK (`en-GB`, mặc định)**: `@cf/deepgram/aura-1` với cặp giọng Anh sáng, tự nhiên **`athena`** (Nữ) & **`helios`** (Nam — nhẹ và rõ hơn `draco`).
+    - **US (`en-US`)**: `@cf/deepgram/aura-2-en` (`thalia` Nữ / `apollo` Nam); **AU (`en-AU`)**: (`theia` Nữ / `hyperion` Nam).
+  - Thêm bộ phân tích sắc thái câu ([contextualProsody.ts](file:///e:/ListenFlow/src/lib/audio/contextualProsody.ts)) tự nhận diện 5 ngữ điệu (`urgent`, `relieved`, `questioning`, `calm`, `neutral`) và kết hợp tinh chỉnh nhẹ nhịp độ + độ sáng giọng trong [ttsAudioPlayer.ts](file:///e:/ListenFlow/src/lib/audio/ttsAudioPlayer.ts) (±5% tốc độ, ±3% cao độ).
 - *(Contextual Vocabulary AI & 4-Part Card Layout)* — **Dịch nghĩa từ vựng theo đúng ngữ cảnh câu đang nghe & hiển thị chuẩn 4 phần**
   - Tạo migration `migrations/0010_add_vocab_english_definition.sql` thêm cột `english_definition` vào bảng `saved_vocabulary` trên Cloudflare D1.
   - Thêm endpoint `POST /api/vocabulary/contextual-define` (`server/routes/vocabulary.ts`) dùng Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`, có fallback Free Dictionary API) để xác định đúng **dạng từ (`N/V/ADJ/ADV/PHR/PREP...`)**, **nghĩa Anh - Anh** (trình độ B1 rõ ràng) và **nghĩa Anh - Việt sát ngữ cảnh câu ví dụ** (khắc phục triệt để lỗi dịch máy tách rời ngữ cảnh như `burst` → `"nổ tung"` hay `climbing` → `"leo núi"`).

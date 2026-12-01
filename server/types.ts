@@ -35,7 +35,7 @@ export interface AiBinding {
     | ReadableStream<Uint8Array>
     | ArrayBuffer
     | Uint8Array
-    | { response?: string; [key: string]: unknown }
+    | { response?: string;[key: string]: unknown }
   >
 }
 

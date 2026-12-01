@@ -1,6 +1,7 @@
 import type { PhoneCallLevel, VoiceAccent } from '../../types'
 import { apiClient } from '../api/client'
 import { getSpeakerVoiceProfile } from './dialogueVoices'
+import { detectSentenceEmotion } from './contextualProsody'
 import { pitchShiftAudioBuffer, timeStretchAudioBuffer } from './voicePitchShift'
 
 export interface PlayAudioSegmentOptions {
@@ -664,19 +665,27 @@ export class TtsAudioEngine {
         bufferCache.set(baseCacheKey, baseBuffer)
       }
 
-      // Skip artificial pitch-shifting when the backend already returned distinct native neural voices
-      // (e.g., British Male 'draco' vs British Female 'pandora' from Aura-2)
-      if (!hasDistinctNativeVoice && Math.abs(profile.pitchRatio - 1.0) >= 0.01) {
-        voiceBuffer = pitchShiftAudioBuffer(ctx, baseBuffer, profile.pitchRatio)
+      // Skip heavy artificial speaker pitch-shifting when backend returns distinct native neural voices,
+      // while still applying subtle contextual emotional prosody (e.g. +2.5% urgent / +3% relieved / -1.5% calm).
+      const prosody = detectSentenceEmotion(cleanText)
+      const basePitchRatio = hasDistinctNativeVoice ? 1.0 : profile.pitchRatio
+      const combinedPitchRatio = Math.round(basePitchRatio * prosody.pitchRatio * 1000) / 1000
+
+      if (Math.abs(combinedPitchRatio - 1.0) >= 0.01) {
+        voiceBuffer = pitchShiftAudioBuffer(ctx, baseBuffer, combinedPitchRatio)
         bufferCache.set(voiceCacheKey, voiceBuffer)
       } else {
         voiceBuffer = baseBuffer
       }
     }
 
-    // Apply pitch-preserving WSOLA time-stretch when playback speed != 1.0
-    if (Math.abs(safeSpeed - 1.0) >= 0.01) {
-      const stretched = timeStretchAudioBuffer(ctx, voiceBuffer, safeSpeed)
+    // Apply pitch-preserving WSOLA time-stretch combining user speed and contextual emotion tempo
+    const prosody = detectSentenceEmotion(cleanText)
+    const effectiveSpeed =
+      Math.round(Math.min(2.0, Math.max(0.5, safeSpeed * prosody.speedMultiplier)) * 100) / 100
+
+    if (Math.abs(effectiveSpeed - 1.0) >= 0.01) {
+      const stretched = timeStretchAudioBuffer(ctx, voiceBuffer, effectiveSpeed)
       bufferCache.set(finalCacheKey, stretched)
       return { buffer: stretched, hasDistinctNativeVoice }
     }
