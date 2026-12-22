@@ -43,6 +43,7 @@ export interface Env {
   DB: D1Database
   AI?: AiBinding
   API_SECRET?: string
+  ALLOWED_ORIGINS?: string
   JWT_SECRET?: string
   ENVIRONMENT?: string
 }

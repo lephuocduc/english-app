@@ -14,11 +14,30 @@ import { adaptiveRouter } from './routes/adaptive'
 
 export const app = new Hono<{ Bindings: Env; Variables: Variables }>()
 
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://lephuocduc.github.io',
+]
+
+function isAllowedCorsOrigin(origin: string, extraOriginsRaw?: string): boolean {
+  if (!origin) return false
+  if (DEFAULT_ALLOWED_ORIGINS.includes(origin)) return true
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true
+  if (extraOriginsRaw) {
+    const extras = extraOriginsRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (extras.includes('*') || extras.includes(origin)) return true
+  }
+  return false
+}
+
 // 1. CORS Configuration for Cloudflare Worker & frontend clients
 app.use(
   '*',
   cors({
-    origin: '*',
+    origin: (origin, c) =>
+      isAllowedCorsOrigin(origin, c.env?.ALLOWED_ORIGINS) ? origin : '',
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-User-Id', 'X-Api-Key'],
     maxAge: 86400,

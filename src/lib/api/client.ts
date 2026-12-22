@@ -11,6 +11,7 @@ import type { AdaptiveLessonBlueprint, WordOutcomeInput } from '../adaptive/adap
 import { formatLocalDate } from '../streak/streakManager'
 
 const USER_ID_KEY = 'listenflow_user_id_v1'
+const API_KEY_STORAGE_KEY = 'listenflow_api_key_v1'
 
 /**
  * Returns or generates a stable anonymous or authenticated user ID
@@ -27,6 +28,32 @@ export function setStoredUserId(newId: string): void {
     const trimmed = newId.trim()
     if (trimmed) {
       window.localStorage.setItem(USER_ID_KEY, trimmed)
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function getStoredApiKey(): string {
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = window.localStorage.getItem(API_KEY_STORAGE_KEY)?.trim()
+      if (saved) return saved
+    } catch {
+      // ignore
+    }
+  }
+  return (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_KEY) || ''
+}
+
+export function setStoredApiKey(key: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    const trimmed = key.trim()
+    if (trimmed) {
+      window.localStorage.setItem(API_KEY_STORAGE_KEY, trimmed)
+    } else {
+      window.localStorage.removeItem(API_KEY_STORAGE_KEY)
     }
   } catch {
     // ignore
@@ -52,15 +79,20 @@ export class ApiClient {
     this.apiKey = apiKey
   }
 
+  private resolveApiKey(): string {
+    return this.apiKey || getStoredApiKey()
+  }
+
   private async request<T>(
     endpoint: string,
     options: RequestInit = {}
   ): Promise<{ success: boolean; data?: T; error?: string }> {
     const userId = getStoredUserId()
+    const resolvedKey = this.resolveApiKey()
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'X-User-Id': userId,
-      ...(this.apiKey ? { 'X-Api-Key': this.apiKey } : {}),
+      ...(resolvedKey ? { 'X-Api-Key': resolvedKey } : {}),
       ...(options.headers as Record<string, string> || {}),
     }
 
@@ -96,12 +128,13 @@ export class ApiClient {
     error?: string
   }> {
     try {
+      const resolvedKey = this.resolveApiKey()
       const url = `${this.baseUrl}/transcript/${encodeURIComponent(videoId)}?lang=${encodeURIComponent(lang)}`
       const res = await fetch(url, {
         headers: {
           'Content-Type': 'application/json',
           'X-User-Id': getStoredUserId(),
-          ...(this.apiKey ? { 'X-Api-Key': this.apiKey } : {}),
+          ...(resolvedKey ? { 'X-Api-Key': resolvedKey } : {}),
         },
       })
       const data = await res.json()
@@ -350,6 +383,14 @@ export class ApiClient {
       body: JSON.stringify({ ...streak, ...(force ? { force: true } : {}) }),
     })
     return res.success && res.data ? res.data : null
+  }
+
+  // --- Adaptive AI Lesson Generator ---
+  async generateAdaptiveLesson(topic?: string): Promise<{ success: boolean; data?: Lesson; error?: string }> {
+    return this.request<Lesson>('/adaptive/generate-lesson', {
+      method: 'POST',
+      body: JSON.stringify(topic ? { topic } : {}),
+    })
   }
 
   // --- Text-to-Speech Audio URL Builder ---

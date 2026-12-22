@@ -426,3 +426,223 @@ adaptiveRouter.post('/backfill', async (c) => {
     return c.json({ success: false, error: 'Failed to backfill adaptive memory' }, 500)
   }
 })
+
+function extractJsonObject(raw: string): string {
+  const cleaned = raw.replace(/```json/gi, '').replace(/```/g, '').trim()
+  const firstBrace = cleaned.indexOf('{')
+  const lastBrace = cleaned.lastIndexOf('}')
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return cleaned.slice(firstBrace, lastBrace + 1)
+  }
+  return cleaned
+}
+
+// POST /api/adaptive/generate-lesson - Generate a new adaptive B1 IT Ops lesson via Workers AI & save directly to D1
+adaptiveRouter.post('/generate-lesson', async (c) => {
+  const userId = c.get('userId')
+  const db = c.env.DB
+  const ai = c.env.AI
+
+  if (!ai) {
+    return c.json(
+      { success: false, error: 'Workers AI binding is not configured on this Worker.' },
+      503
+    )
+  }
+
+  try {
+    const body = await c.req.json().catch(() => ({})) as { topic?: string }
+    const customTopic = typeof body.topic === 'string' ? body.topic.trim().slice(0, 120) : ''
+
+    // 1. Load user's hidden adaptive profile from D1
+    const { results: wordRows } = await db
+      .prepare('SELECT * FROM adaptive_word_memory WHERE user_id = ?')
+      .bind(userId)
+      .all<WordMemoryRow>()
+
+    const { results: recentRows } = await db
+      .prepare(
+        `SELECT lesson_id as lessonId, lesson_title as lessonTitle, first_attempt_avg as firstAttemptAvg,
+                graded_segments as gradedSegments, last_graded_at as lastGradedAt
+         FROM adaptive_lesson_history
+         WHERE user_id = ?
+         ORDER BY last_graded_at DESC
+         LIMIT ?`
+      )
+      .bind(userId, RECENT_LESSONS_WINDOW)
+      .all<RecentLessonRow>()
+
+    const words = (wordRows || []).map(mapRowToWordEntry)
+    const recentLessons: AdaptiveLessonScoreEntry[] = (recentRows || []).map((r) => ({
+      lessonId: r.lessonId,
+      lessonTitle: r.lessonTitle || r.lessonId,
+      firstAttemptAvg: Number(r.firstAttemptAvg || 0),
+      gradedSegments: Number(r.gradedSegments || 0),
+      lastGradedAt: r.lastGradedAt,
+    }))
+    const blueprint = buildAdaptiveLessonBlueprint(words, recentLessons)
+
+    // 2. Determine next sequential B1 lesson number & recent titles to avoid repeats
+    const { results: existingLessons } = await db
+      .prepare('SELECT id, title FROM lessons WHERE user_id = ? ORDER BY created_at DESC LIMIT 30')
+      .bind(userId)
+      .all<{ id: string; title: string }>()
+
+    let maxNum = 14
+    for (const row of existingLessons || []) {
+      const m = row.id.match(/b1-(\d+)$/i)
+      if (m) {
+        const n = Number.parseInt(m[1], 10)
+        if (Number.isFinite(n) && n > maxNum) maxNum = n
+      }
+    }
+    const nextNum = maxNum + 1
+    const paddedNum = String(nextNum).padStart(2, '0')
+    const lessonId = `lesson-audio-itops-b1-${paddedNum}`
+    const videoId = `audio-itops-b1-${paddedNum}`
+
+    const weakList = blueprint.priorityWeakWords.slice(0, 14).map((w) => w.word)
+    const endingSList = blueprint.endingSTraining.topExamples.slice(0, 8).map((e) => e.expectedWord)
+    const [minWords, maxWords] = blueprint.directive.rules.sentenceWordRange
+    const recentTitles = (existingLessons || []).slice(0, 8).map((l) => l.title)
+
+    const systemPrompt =
+      'You are an expert English curriculum designer for IT Operations listening dictation. Output ONLY valid JSON with no extra text.'
+
+    const userPrompt = `Create 1 realistic B1-level IT Operations 2-speaker workplace dialogue (~2 minutes, UK English) for dictation practice.
+
+Strict requirements:
+- Exactly 18 alternating lines between 2 IT roles (e.g. [Ops Lead] and [SysAdmin], or [On-Call] and [DevOps]).
+- NO proper names of people or companies.
+- Each English sentence must be ${minWords} to ${maxWords} words long, clear, natural B1 English.
+- Difficulty directive: ${blueprint.directive.action} (vocab: ${blueprint.directive.rules.vocabularyLevel}, idioms: ${blueprint.directive.rules.idiomsAndCollocations ? 'light' : 'none'}).
+- Naturally weave in these target weak words: ${weakList.join(', ') || 'service, logs, check, server, update'}.
+- Naturally include plural/3rd-person -s/-es words for listening drill: ${endingSList.join(', ') || 'logs, servers, customers, checks'}.
+- Topic: ${customTopic || 'Choose a fresh IT Ops incident or maintenance topic different from: ' + recentTitles.join(' | ')}.
+- Each sentence must include:
+  - "text": English sentence only (no speaker prefix inside text)
+  - "translation": Natural Vietnamese translation prefixed with the role tag like "[Ops Lead] ..." or "[SysAdmin] ..."
+  - "hint": 2 to 4 key English words from that sentence separated by commas.
+
+Return strictly this JSON schema:
+{
+  "shortTitle": "Short English Topic Title (without B1 prefix)",
+  "description": "1-sentence English summary (~2 min, B1, UK English).",
+  "sentences": [
+    { "text": "...", "translation": "[Role A] ...", "hint": "..." }
+  ]
+}`
+
+    const aiRes = await ai.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      max_tokens: 2400,
+      temperature: 0.65,
+    })
+
+    const rawText =
+      aiRes && typeof aiRes === 'object' && 'response' in aiRes && typeof aiRes.response === 'string'
+        ? aiRes.response
+        : ''
+
+    if (!rawText) {
+      return c.json({ success: false, error: 'AI returned an empty response.' }, 502)
+    }
+
+    const parsed = JSON.parse(extractJsonObject(rawText)) as {
+      shortTitle?: string
+      description?: string
+      sentences?: Array<{ text?: string; translation?: string; hint?: string }>
+    }
+
+    const validSentences = (parsed.sentences || [])
+      .filter((s) => typeof s?.text === 'string' && s.text.trim().length > 0)
+      .slice(0, 18)
+
+    if (validSentences.length < 8) {
+      return c.json(
+        { success: false, error: 'AI generated too few valid sentences. Please try again.' },
+        502
+      )
+    }
+
+    const cleanShortTitle = (parsed.shortTitle || 'IT Operations Incident Call')
+      .replace(/^B1\s*\|\s*\d+\.\s*/i, '')
+      .replace(/\s*\(IT Ops\)\s*$/i, '')
+      .trim()
+    const fullTitle = `B1 | ${paddedNum}. ${cleanShortTitle} (IT Ops)`
+    const description =
+      (parsed.description || '').trim() ||
+      `An adaptive B1 IT operations dialogue targeting your weak words (~2 min, B1, UK English).`
+
+    const nowIso = new Date().toISOString()
+    const segments = validSentences.map((s, idx) => ({
+      id: `${videoId}-seg-${idx + 1}`,
+      startTime: idx * 7,
+      endTime: (idx + 1) * 7,
+      text: s.text!.trim(),
+      translation: typeof s.translation === 'string' ? s.translation.trim() : undefined,
+      hint: typeof s.hint === 'string' ? s.hint.trim() : undefined,
+    }))
+
+    // 3. Persist directly into D1 lessons & transcript_segments
+    await db
+      .prepare(
+        `INSERT INTO lessons (id, user_id, video_id, title, description, language, level, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'en', 'Intermediate', ?, ?)`
+      )
+      .bind(lessonId, userId, videoId, fullTitle, description, nowIso, nowIso)
+      .run()
+
+    await db.batch(
+      segments.map((seg, idx) =>
+        db
+          .prepare(
+            `INSERT INTO transcript_segments (id, lesson_id, user_id, start_time, end_time, text, translation, hint, sequence_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            seg.id,
+            lessonId,
+            userId,
+            seg.startTime,
+            seg.endTime,
+            seg.text,
+            seg.translation ?? null,
+            seg.hint ?? null,
+            idx
+          )
+      )
+    )
+
+    return c.json(
+      {
+        success: true,
+        data: {
+          id: lessonId,
+          videoId,
+          sourceType: 'audio',
+          voiceAccent: 'en-GB',
+          title: fullTitle,
+          description,
+          language: 'en',
+          level: 'Intermediate',
+          sentences: segments,
+        },
+      },
+      201
+    )
+  } catch (err) {
+    console.error('[API adaptive:generate-lesson error]', err)
+    return c.json(
+      {
+        success: false,
+        error: err instanceof Error ? err.message : 'Failed to generate adaptive lesson',
+      },
+      500
+    )
+  }
+})
+

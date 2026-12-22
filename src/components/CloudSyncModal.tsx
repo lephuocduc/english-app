@@ -8,8 +8,13 @@ import {
   Download,
   Upload,
   AlertCircle,
+  KeyRound,
 } from 'lucide-react'
-import { CLOUDFLARE_WORKER_DEFAULT_API } from '../lib/api/client'
+import {
+  CLOUDFLARE_WORKER_DEFAULT_API,
+  getStoredApiKey,
+  setStoredApiKey,
+} from '../lib/api/client'
 import { storage } from '../lib/storage/storage'
 
 interface CloudSyncModalProps {
@@ -31,10 +36,14 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   const [healthStatus, setHealthStatus] = useState<
     'checking' | 'connected' | 'error'
   >('checking')
+  const [apiKeyInput, setApiKeyInput] = useState(() => getStoredApiKey())
+  const [apiKeySaved, setApiKeySaved] = useState(false)
 
   useEffect(() => {
     if (isOpen) {
       setSyncResult(null)
+      setApiKeyInput(getStoredApiKey())
+      setApiKeySaved(false)
       checkHealth()
     }
   }, [isOpen])
@@ -229,6 +238,40 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
               <p className="text-[11px] text-slate-600 leading-relaxed">
                 The application connects directly to your dedicated Cloudflare D1 database. When opening this website on your computer, phone, or different browsers, all lessons, progress, and vocabulary synchronize automatically.
               </p>
+            </div>
+          </div>
+
+          {/* Optional API Key (when API_SECRET is enabled on Worker) */}
+          <div className="p-3.5 bg-slate-50 border border-slate-200/70 rounded-2xl space-y-2">
+            <label
+              htmlFor="listenflow-api-key-input"
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-800"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-indigo-600" />
+              <span>API Key bảo mật (tùy chọn)</span>
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="listenflow-api-key-input"
+                type="password"
+                value={apiKeyInput}
+                onChange={(e) => {
+                  setApiKeyInput(e.target.value)
+                  if (apiKeySaved) setApiKeySaved(false)
+                }}
+                placeholder="Nhập API_SECRET nếu Worker đã bật bảo mật..."
+                className="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-slate-800 font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setStoredApiKey(apiKeyInput)
+                  setApiKeySaved(true)
+                }}
+                className="px-3 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-xl transition cursor-pointer shrink-0"
+              >
+                {apiKeySaved ? 'Đã lưu ✓' : 'Lưu'}
+              </button>
             </div>
           </div>
 

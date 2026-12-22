@@ -121,7 +121,49 @@ export default defineConfig(async (env) => {
 
   return {
     base: process.env.VITE_BASE || (command === 'build' ? '/english-app/' : '/'),
-    plugins,
+    plugins: [
+      ...plugins,
+      ...(process.env.VITEST
+        ? [
+            {
+              name: 'vitest-externalize-node-sqlite',
+              enforce: 'pre' as const,
+              resolveId(id: string) {
+                if (id === 'node:sqlite') {
+                  return { id: 'node:sqlite', external: true }
+                }
+                return null
+              },
+            },
+          ]
+        : []),
+    ],
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules\/(react|react-dom|scheduler)/,
+              },
+              {
+                name: 'vendor-icons',
+                test: /node_modules\/lucide-react/,
+              },
+              {
+                name: 'vendor-srs',
+                test: /node_modules\/(ts-fsrs|zod|hono|canvas-confetti)/,
+              },
+              {
+                name: 'preset-lessons',
+                test: /src\/data\/defaultAudioLessons/,
+              },
+            ],
+          },
+        },
+      },
+    },
     test: {
       globals: true,
       environment: 'jsdom',

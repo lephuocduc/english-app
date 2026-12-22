@@ -19,7 +19,6 @@ import type {
   Lesson,
   NavTab,
   SentenceSegment,
-  StudyPreferences,
   UserLessonProgress,
   UserSentenceProgress,
   VocabularyItem,
@@ -59,6 +58,8 @@ import {
   selectHomeLessonId,
   getNextUncompletedLesson,
 } from './lib/dictation/resumeManager'
+import { useStudyPreferences } from './hooks/useStudyPreferences'
+import { useDictationHotkeys } from './hooks/useDictationHotkeys'
 import type { PhoneCallLevel, StreakData, VoiceAccent } from './types'
 
 const IS_VITEST = isTestEnvironment()
@@ -163,102 +164,26 @@ export function App() {
     activeSegmentIndexRef.current = activeSegmentIndex
   }, [activeSegmentIndex])
 
-  // Local storage state
-  const [preferences, setPreferences] = useState<StudyPreferences>(() =>
-    storage.loadPreferences()
-  )
+  // Persisted study preferences (Dark Mode, Focus/Zen, Blind Listening, Subtitles, Lead-in)
+  const {
+    preferences,
+    setPreferences,
+    isFocusMode,
+    setIsFocusMode,
+    isBlindListening,
+    isDarkMode,
+    showSubtitles,
+    hasAudioLeadIn,
+    toggleDarkMode,
+    toggleFocusMode,
+    toggleBlindListening,
+    toggleSubtitles,
+    toggleAudioLeadIn,
+  } = useStudyPreferences()
 
-  // Focus, Blind Listening, and Dark Mode States
-  const [isFocusMode, setIsFocusMode] = useState<boolean>(() => preferences.isFocusMode ?? false)
-  const [isBlindListening, setIsBlindListening] = useState<boolean>(
-    () => preferences.isBlindListening ?? false
-  )
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    if (typeof preferences.isDarkMode === 'boolean') {
-      return preferences.isDarkMode
-    }
-    return (
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
-    )
-  })
-
-  // Sync dark class on root document element
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.classList.toggle('dark', isDarkMode)
-    }
-  }, [isDarkMode])
-
-  const toggleDarkMode = useCallback(() => {
-    setIsDarkMode((prev) => {
-      const next = !prev
-      setPreferences((currentPrefs) => {
-        const updated = { ...currentPrefs, isDarkMode: next }
-        storage.savePreferences(updated)
-        return updated
-      })
-      return next
-    })
-  }, [])
-
-  const toggleFocusMode = useCallback(() => {
-    setIsFocusMode((prev) => {
-      const next = !prev
-      setPreferences((currentPrefs) => {
-        const updated = { ...currentPrefs, isFocusMode: next }
-        storage.savePreferences(updated)
-        return updated
-      })
-      return next
-    })
-  }, [])
-
-  const toggleBlindListening = useCallback(() => {
-    setIsBlindListening((prev) => {
-      const next = !prev
-      setPreferences((currentPrefs) => {
-        const updated = { ...currentPrefs, isBlindListening: next }
-        storage.savePreferences(updated)
-        return updated
-      })
-      return next
-    })
-  }, [])
-
-  const [showSubtitles, setShowSubtitles] = useState<boolean>(
-    () => preferences.showSubtitles ?? false
-  )
-
-  const toggleSubtitles = useCallback(() => {
-    setShowSubtitles((prev) => {
-      const next = !prev
-      setPreferences((currentPrefs) => {
-        const updated = { ...currentPrefs, showSubtitles: next }
-        storage.savePreferences(updated)
-        return updated
-      })
-      return next
-    })
-  }, [])
-
-  // 1-second pre-roll audio lead-in state for smooth sentence transitions (off by default)
-  const [hasAudioLeadIn, setHasAudioLeadIn] = useState<boolean>(() => {
-    const saved = preferences.hasAudioLeadIn
-    return saved !== undefined ? saved : false
-  })
-
-  const toggleAudioLeadIn = useCallback(() => {
-    setHasAudioLeadIn((prev) => {
-      const next = !prev
-      setPreferences((currentPrefs) => {
-        const updated = { ...currentPrefs, hasAudioLeadIn: next }
-        storage.savePreferences(updated)
-        return updated
-      })
-      return next
-    })
-  }, [])
+  // AI Adaptive Lesson Generation state
+  const [isGeneratingAdaptive, setIsGeneratingAdaptive] = useState(false)
+  const [adaptiveGenerateError, setAdaptiveGenerateError] = useState<string | null>(null)
   const [allLessonsProgress, setAllLessonsProgress] = useState<
     Record<string, UserLessonProgress>
   >(() => {
@@ -1464,135 +1389,46 @@ export function App() {
     storage.savePreferences(newPrefs)
   }
 
-  // Global key bindings:
-  // - Space (when not typing in textarea/input): toggle play/pause
-  // - Ctrl + Space or Alt + R: replay current segment
-  // - Alt + L: toggle segment loop
-  // - Alt + ArrowLeft / ArrowRight: prev / next segment
-  // - ?: toggle keyboard shortcuts dialog
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      const activeEl = document.activeElement as HTMLElement | null
-      const isTyping =
-        activeEl?.tagName === 'INPUT' ||
-        activeEl?.tagName === 'TEXTAREA' ||
-        activeEl?.isContentEditable
-
-      if (e.key === '?' && !isTyping) {
-        e.preventDefault()
-        setShowKeyboardShortcuts((prev) => !prev)
+  // Generate a new adaptive B1 IT Ops lesson on D1 via Cloudflare Workers AI
+  const handleGenerateAdaptiveLesson = async () => {
+    if (isGeneratingAdaptive) return
+    setIsGeneratingAdaptive(true)
+    setAdaptiveGenerateError(null)
+    try {
+      const res = await apiClient.generateAdaptiveLesson()
+      if (!res.success || !res.data) {
+        setAdaptiveGenerateError(
+          res.error || 'Không thể tạo bài AI lúc này. Hãy đảm bảo Worker đã deploy bản mới nhất.'
+        )
         return
       }
-
-      if (activeTab !== 'practice') return
-
-      // Space to toggle play/pause when not typing
-      if (e.code === 'Space' && !isTyping) {
-        e.preventDefault()
-        handleTogglePlayPause()
-        return
-      }
-
-      // Replay current segment
-      if (
-        (e.ctrlKey && e.code === 'Space') ||
-        (e.altKey && e.key.toLowerCase() === 'r')
-      ) {
-        e.preventDefault()
-        if (e.repeat) return
-        handleReplayCurrent()
-        return
-      }
-
-      // Alt + L: toggle loop mode
-      if (e.altKey && e.key.toLowerCase() === 'l') {
-        e.preventDefault()
-        if (e.repeat) return
-        handleToggleLoop()
-        return
-      }
-
-      // Alt + Z: toggle Focus / Zen Mode
-      if (e.altKey && e.key.toLowerCase() === 'z') {
-        e.preventDefault()
-        if (e.repeat) return
-        toggleFocusMode()
-        return
-      }
-
-      // Alt + B: toggle Blind Listening Mode
-      if (e.altKey && e.key.toLowerCase() === 'b') {
-        e.preventDefault()
-        if (e.repeat) return
-        toggleBlindListening()
-        return
-      }
-
-      // Alt + C: toggle YouTube subtitles / closed captions
-      if (e.altKey && e.key.toLowerCase() === 'c') {
-        e.preventDefault()
-        if (e.repeat) return
-        toggleSubtitles()
-        return
-      }
-
-      // Alt + P: toggle 1-second audio lead-in context
-      if (e.altKey && e.key.toLowerCase() === 'p') {
-        e.preventDefault()
-        if (e.repeat) return
-        toggleAudioLeadIn()
-        return
-      }
-
-      // Alt + J: Jump to current active uncompleted sentence
-      if (e.altKey && e.key.toLowerCase() === 'j') {
-        e.preventDefault()
-        if (e.repeat) return
-        if (activeLesson && activeLesson.sentences.length > 0) {
-          const curIdx = activeSegmentIndexRef.current
-          const progressMap = allLessonsProgressRef.current[activeLesson.id]?.sentenceProgress || {}
-          const targetIdx = getMaxUnlockedIndex(activeLesson.sentences, progressMap)
-          if (targetIdx !== curIdx) {
-            handleSelectSegment(targetIdx)
-          }
-        }
-        return
-      }
-
-      // Esc to exit Focus Mode if active
-      if (e.key === 'Escape' && isFocusMode) {
-        e.preventDefault()
-        setIsFocusMode(false)
-        return
-      }
-
-      // Navigate sentences (Alt + Left / Alt + Right)
-      if (activeLesson && activeLesson.sentences.length > 0) {
-        if (e.altKey && e.key === 'ArrowLeft') {
-          e.preventDefault()
-          if (e.repeat) return
-          const curIdx = activeSegmentIndexRef.current
-          if (curIdx > 0) {
-            handleSelectSegment(curIdx - 1)
-          }
-        } else if (e.altKey && e.key === 'ArrowRight') {
-          e.preventDefault()
-          if (e.repeat) return
-          const curIdx = activeSegmentIndexRef.current
-          const progressMap = allLessonsProgressRef.current[activeLesson.id]?.sentenceProgress || {}
-          const maxUnlocked = getMaxUnlockedIndex(activeLesson.sentences, progressMap)
-          if (curIdx < maxUnlocked && curIdx < activeLesson.sentences.length - 1) {
-            handleSelectSegment(curIdx + 1)
-          }
-        }
-      }
+      const created = res.data
+      const updated = storage.addVideo(created)
+      setVideosList(updated)
+      hasUserManuallySelectedLessonRef.current = true
+      setActiveLessonId(created.id)
+      storage.saveActiveLessonId(created.id)
+      activeSegmentIndexRef.current = 0
+      setActiveSegmentIndex(0)
+      setActiveTab('practice')
+    } catch (err) {
+      setAdaptiveGenerateError(
+        err instanceof Error ? err.message : 'Lỗi kết nối khi tạo bài Adaptive mới.'
+      )
+    } finally {
+      setIsGeneratingAdaptive(false)
     }
+  }
 
-    window.addEventListener('keydown', handleGlobalKeyDown)
-    return () => window.removeEventListener('keydown', handleGlobalKeyDown)
-  }, [
+  // Global keyboard shortcuts (delegated to custom hook)
+  useDictationHotkeys({
     activeTab,
     activeLesson,
+    activeSegmentIndexRef,
+    allLessonsProgressRef,
+    isFocusMode,
+    setIsFocusMode,
+    setShowKeyboardShortcuts,
     handleSelectSegment,
     handleReplayCurrent,
     handleTogglePlayPause,
@@ -1601,8 +1437,7 @@ export function App() {
     toggleBlindListening,
     toggleSubtitles,
     toggleAudioLeadIn,
-    isFocusMode,
-  ])
+  })
 
 
   return (
@@ -2045,6 +1880,23 @@ export function App() {
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
+                  disabled={isGeneratingAdaptive}
+                  onClick={handleGenerateAdaptiveLesson}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 rounded-xl shadow-xs transition cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  {isGeneratingAdaptive ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {isGeneratingAdaptive
+                      ? 'Đang tạo bài Adaptive (AI)...'
+                      : 'Tạo bài Adaptive mới (AI)'}
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setActiveTab('lessons')}
                   className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 border border-slate-200/80 dark:border-slate-700"
                 >
@@ -2052,10 +1904,14 @@ export function App() {
                   <span>
                     {allLessonsCompleted
                       ? `Mở danh sách bài học (${videosList.length})`
-                      : 'Mở tab Lessons'}
+                      : 'Mở danh sách bài học'}
                   </span>
                 </button>
               </div>
+
+              {adaptiveGenerateError && (
+                <p className="text-xs text-rose-600 dark:text-rose-400">{adaptiveGenerateError}</p>
+              )}
 
               {/* Paste URL form in empty state */}
               <form
@@ -2070,7 +1926,7 @@ export function App() {
                       setQuickUrlInput(e.target.value)
                       if (quickImportError) setQuickImportError(null)
                     }}
-                    placeholder="Paste any YouTube link (https://www.youtube.com/watch?v=..., youtu.be, shorts)..."
+                    placeholder="Dán link YouTube (https://www.youtube.com/watch?v=..., youtu.be, shorts)..."
                     className="w-full pl-3.5 pr-16 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 font-mono transition"
                   />
                   <button
@@ -2078,15 +1934,15 @@ export function App() {
                     onClick={handleQuickPaste}
                     className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg shadow-2xs transition"
                   >
-                    Paste
+                    Dán
                   </button>
                 </div>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer active:scale-98"
+                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-semibold rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer active:scale-98"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Load Video</span>
+                  <Video className="w-3.5 h-3.5" />
+                  <span>Tải video</span>
                 </button>
               </form>
 

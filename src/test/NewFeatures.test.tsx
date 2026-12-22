@@ -224,8 +224,10 @@ describe('User Requested Features Tests', () => {
     }
 
     it('advances exactly 1 segment when pressing Alt + ArrowRight even while focused on dictation textarea', () => {
+      window.localStorage.clear()
       storage.saveVideos([multiSegmentLesson])
       storage.saveActiveLessonId(multiSegmentLesson.id)
+      // Complete s1 & s2 so all 3 segments (index 0, 1, 2) are unlocked while lesson remains in-progress
       storage.saveSentenceProgress(multiSegmentLesson.id, {
         sentenceId: 's1',
         completed: true,
@@ -240,44 +242,33 @@ describe('User Requested Features Tests', () => {
         attempts: 1,
         userInput: 'Second sentence segment.',
       })
-      storage.saveSentenceProgress(multiSegmentLesson.id, {
-        sentenceId: 's3',
-        completed: true,
-        score: 100,
-        attempts: 1,
-        userInput: 'Third sentence segment.',
-      })
 
       render(<App />)
 
-      // Initial sentence: Sentence 1 of 3
-      expect(screen.getByText(/Sentence 1 of 3/i)).toBeInTheDocument()
-
+      // Resumes on Sentence 3 of 3 (first uncompleted); navigate back to Sentence 1 of 3
       const textarea = screen.getByPlaceholderText(/Type what you hear/i)
       textarea.focus()
 
-      // Press Alt + ArrowRight while focused inside the textarea
-      fireEvent.keyDown(textarea, { altKey: true, key: 'ArrowRight' })
-
-      // MUST advance to Sentence 2 of 3, NOT jump to Sentence 3 of 3!
-      expect(screen.getByText(/Sentence 2 of 3/i)).toBeInTheDocument()
-
-      // Press Alt + ArrowRight again
-      fireEvent.keyDown(textarea, { altKey: true, key: 'ArrowRight' })
+      // Press Alt + ArrowLeft from Sentence 3 -> MUST go back to Sentence 2 of 3 (not jump to 1!)
       expect(screen.getByText(/Sentence 3 of 3/i)).toBeInTheDocument()
-
-      // Press Alt + ArrowLeft
       fireEvent.keyDown(textarea, { altKey: true, key: 'ArrowLeft' })
-
-      // MUST go back to Sentence 2 of 3, NOT jump to Sentence 1 of 3!
       expect(screen.getByText(/Sentence 2 of 3/i)).toBeInTheDocument()
 
-      // Press Alt + ArrowLeft again
+      // Press Alt + ArrowLeft again -> Sentence 1 of 3
       fireEvent.keyDown(textarea, { altKey: true, key: 'ArrowLeft' })
       expect(screen.getByText(/Sentence 1 of 3/i)).toBeInTheDocument()
+
+      // Press Alt + ArrowRight while focused inside the textarea -> MUST advance to Sentence 2 of 3 (not jump to 3!)
+      fireEvent.keyDown(textarea, { altKey: true, key: 'ArrowRight' })
+      expect(screen.getByText(/Sentence 2 of 3/i)).toBeInTheDocument()
+
+      // Press Alt + ArrowRight again -> Sentence 3 of 3
+      fireEvent.keyDown(textarea, { altKey: true, key: 'ArrowRight' })
+      expect(screen.getByText(/Sentence 3 of 3/i)).toBeInTheDocument()
     })
 
     it('ignores key repeat when holding Alt + ArrowRight', () => {
+      window.localStorage.clear()
       storage.saveVideos([multiSegmentLesson])
       storage.saveActiveLessonId(multiSegmentLesson.id)
 

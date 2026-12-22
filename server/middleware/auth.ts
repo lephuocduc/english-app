@@ -12,13 +12,13 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Env; Variables: Varia
   // 1. Server-side API Secret validation (if secret is configured in environment)
   const serverSecret = c.env.API_SECRET
   if (serverSecret) {
-    const clientApiKey = c.req.header('x-api-key')
+    const clientApiKey = c.req.header('x-api-key')?.trim() || null
     const authHeader = c.req.header('authorization')
     const bearerSecret = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null
 
-    // If API_SECRET is enforced, at least one mechanism must match the secret or a valid bearer token
+    // When API_SECRET is configured, require a matching x-api-key or Bearer secret
     const providedSecret = clientApiKey || bearerSecret
-    if (providedSecret !== serverSecret && !c.req.header('x-user-id')) {
+    if (providedSecret !== serverSecret) {
       return c.json(
         {
           success: false,
