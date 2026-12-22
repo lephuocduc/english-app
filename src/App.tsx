@@ -113,6 +113,21 @@ export function App() {
     if (!IS_VITEST) {
       const updated = storage.seedPresetAudioLessons(false)
       setVideosList(updated)
+      if (!hasUserManuallySelectedLessonRef.current) {
+        const map: Record<string, UserLessonProgress> = {}
+        updated.forEach((l) => {
+          const prog = storage.loadLessonProgress(l.id)
+          if (prog) map[l.id] = prog
+        })
+        const recommendedId = selectHomeLessonId(updated, map, storage.loadActiveLessonId())
+        setActiveLessonId(recommendedId)
+        const targetLesson = recommendedId
+          ? updated.find((l) => l.id === recommendedId)
+          : undefined
+        const nextIdx = targetLesson ? getResumeSegmentIndex(targetLesson, map[recommendedId]) : 0
+        activeSegmentIndexRef.current = nextIdx
+        setActiveSegmentIndex(nextIdx)
+      }
     }
   }, [])
 
@@ -139,7 +154,7 @@ export function App() {
       if (prog) initialProgressMap[l.id] = prog
     })
     const pickedId = selectHomeLessonId(initialList, initialProgressMap, savedId)
-    const lesson = initialList.find((l) => l.id === pickedId) || initialList[0]
+    const lesson = pickedId ? initialList.find((l) => l.id === pickedId) : undefined
     if (!lesson) return 0
     return getResumeSegmentIndex(lesson, initialProgressMap[lesson.id])
   })
@@ -268,8 +283,18 @@ export function App() {
     return getDueVocabulary(vocabularyList).length
   }, [vocabularyList])
 
-  const activeLesson: Lesson | undefined =
-    videosList.find((l) => l.id === activeLessonId) || videosList[0]
+  const activeLesson: Lesson | undefined = activeLessonId
+    ? videosList.find((l) => l.id === activeLessonId)
+    : undefined
+
+  const allLessonsCompleted = useMemo(
+    () =>
+      videosList.length > 0 &&
+      videosList.every((l) =>
+        isLessonFinished(l.sentences, allLessonsProgress[l.id]?.sentenceProgress)
+      ),
+    [videosList, allLessonsProgress]
+  )
 
   const activeSegment: SentenceSegment | undefined =
     activeLesson?.sentences ? activeLesson.sentences[activeSegmentIndex] : undefined
@@ -294,8 +319,10 @@ export function App() {
 
   const nextSameLevelLesson = useMemo(
     () =>
-      getNextSameLevelLesson(videosList, activeLesson, allLessonsProgress) ||
-      nextUncompletedLesson,
+      nextUncompletedLesson
+        ? getNextSameLevelLesson(videosList, activeLesson, allLessonsProgress) ||
+          nextUncompletedLesson
+        : null,
     [videosList, activeLesson, allLessonsProgress, nextUncompletedLesson]
   )
 
@@ -319,17 +346,20 @@ export function App() {
     })
     setAllLessonsProgress(map)
 
-    if (autoSelectHomeLesson && !hasUserManuallySelectedLessonRef.current && freshVideos.length > 0) {
+    if (autoSelectHomeLesson && !hasUserManuallySelectedLessonRef.current) {
       const recommendedId = selectHomeLessonId(freshVideos, map, storage.loadActiveLessonId())
-      if (recommendedId) {
-        const targetLesson = freshVideos.find((l) => l.id === recommendedId)
-        setActiveLessonId(recommendedId)
-        storage.saveActiveLessonId(recommendedId)
-        if (targetLesson) {
-          const nextIdx = getResumeSegmentIndex(targetLesson, map[recommendedId])
-          activeSegmentIndexRef.current = nextIdx
-          setActiveSegmentIndex(nextIdx)
-        }
+      setActiveLessonId(recommendedId)
+      storage.saveActiveLessonId(recommendedId)
+      const targetLesson = recommendedId
+        ? freshVideos.find((l) => l.id === recommendedId)
+        : undefined
+      if (targetLesson) {
+        const nextIdx = getResumeSegmentIndex(targetLesson, map[recommendedId])
+        activeSegmentIndexRef.current = nextIdx
+        setActiveSegmentIndex(nextIdx)
+      } else {
+        activeSegmentIndexRef.current = 0
+        setActiveSegmentIndex(0)
       }
     }
   }, [])
@@ -1156,14 +1186,13 @@ export function App() {
     apiClient.deleteLesson(videoIdOrId).catch(() => { })
 
     if (activeLessonId === videoIdOrId || activeLesson?.videoId === videoIdOrId) {
-      if (updated.length > 0) {
-        setActiveLessonId(updated[0].id)
-        storage.saveActiveLessonId(updated[0].id)
-      } else {
-        setActiveLessonId('')
-        storage.saveActiveLessonId('')
-      }
-      setActiveSegmentIndex(0)
+      const nextId = selectHomeLessonId(updated, allLessonsProgress, null)
+      setActiveLessonId(nextId)
+      storage.saveActiveLessonId(nextId)
+      const nextLesson = nextId ? updated.find((l) => l.id === nextId) : undefined
+      const nextIdx = nextLesson ? getResumeSegmentIndex(nextLesson, allLessonsProgress[nextId]) : 0
+      activeSegmentIndexRef.current = nextIdx
+      setActiveSegmentIndex(nextIdx)
     }
   }
 
@@ -1419,6 +1448,10 @@ export function App() {
     storage.clearAllProgress()
     setAllLessonsProgress({})
     setVocabularyList([])
+    if (!activeLessonId && videosList.length > 0) {
+      setActiveLessonId(videosList[0].id)
+      storage.saveActiveLessonId(videosList[0].id)
+    }
     setActiveSegmentIndex(0)
   }
 
@@ -1983,18 +2016,45 @@ export function App() {
               </div>
             </>
           ) : (
-            /* Empty state when user has no videos at all */
+            /* Empty state when all lessons are completed or library has no lessons */
             <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 sm:p-12 text-center max-w-xl mx-auto space-y-5 transition-colors">
-              <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto shadow-sm">
-                <Video className="w-7 h-7" />
+              <div
+                className={`w-14 h-14 rounded-2xl flex items-center justify-center mx-auto shadow-sm ${
+                  allLessonsCompleted
+                    ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400'
+                    : 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400'
+                }`}
+              >
+                {allLessonsCompleted ? (
+                  <CheckCircle2 className="w-7 h-7" />
+                ) : (
+                  <Video className="w-7 h-7" />
+                )}
               </div>
               <div className="space-y-2">
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                  Get Started with Any YouTube Video
+                  Không còn bài để luyện
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-sm mx-auto">
-                  Paste any YouTube video link below to start practicing dictation.
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-md mx-auto">
+                  {allLessonsCompleted
+                    ? `Bạn đã hoàn thành tất cả ${videosList.length} bài trong thư viện. Hãy thêm bài nghe mới, dán link YouTube bên dưới, hoặc chọn lại bài cũ để ôn tập.`
+                    : 'Hiện chưa có bài học nào trong thư viện. Dán link YouTube bên dưới hoặc mở tab Lessons để tạo bài nghe mới.'}
                 </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('lessons')}
+                  className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 border border-slate-200/80 dark:border-slate-700"
+                >
+                  <Sliders className="w-3.5 h-3.5" />
+                  <span>
+                    {allLessonsCompleted
+                      ? `Mở danh sách bài học (${videosList.length})`
+                      : 'Mở tab Lessons'}
+                  </span>
+                </button>
               </div>
 
               {/* Paste URL form in empty state */}
@@ -2076,7 +2136,7 @@ export function App() {
       </main>
 
       {/* Hands-free Floating Keyboard Shortcuts HUD (Always accessible, minimal bottom dock) */}
-      {activeTab === 'practice' && showFloatingHud && (
+      {activeTab === 'practice' && activeLesson && showFloatingHud && (
         <aside
           aria-label="Quick shortcut HUD"
           className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center pointer-events-auto animate-fade-in"

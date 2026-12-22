@@ -423,4 +423,40 @@ describe('ListenFlow Integration & UI Tests', () => {
     expect(within(vocabNavBtn).getByText('1')).toBeInTheDocument()
     expect(within(vocabNavBtn).queryByText('3')).not.toBeInTheDocument()
   })
+
+  it('shows "Không còn bài để luyện" on Practice tab when all lessons are completed', () => {
+    const singleLesson = {
+      id: 'lesson-done-only',
+      videoId: 'audio-done-only',
+      sourceType: 'audio' as const,
+      title: 'Completed Call',
+      description: 'Already finished lesson',
+      language: 'en',
+      level: 'Intermediate' as const,
+      sentences: [
+        { id: 's-1', startTime: 0, endTime: 4, text: 'Hello team.' },
+      ],
+    }
+    storage.saveVideos([singleLesson])
+    storage.saveActiveLessonId(singleLesson.id)
+    storage.saveSentenceProgress(
+      singleLesson.id,
+      {
+        sentenceId: 's-1',
+        userInput: 'Hello team.',
+        score: 100,
+        isRevealed: false,
+        attempts: 1,
+        completed: true,
+        lastAttemptAt: new Date().toISOString(),
+      },
+      's-1'
+    )
+
+    render(<App />)
+
+    expect(screen.getByText('Không còn bài để luyện')).toBeInTheDocument()
+    expect(screen.getByText(/Bạn đã hoàn thành tất cả 1 bài trong thư viện/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Mở danh sách bài học \(1\)/i })).toBeInTheDocument()
+  })
 })

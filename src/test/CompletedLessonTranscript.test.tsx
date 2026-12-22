@@ -230,6 +230,15 @@ describe('Completed Lesson Full Transcript Review', () => {
       )
 
       render(<App />)
+      // When no uncompleted lessons remain, Practice tab shows the empty state
+      expect(screen.getByText('Không còn bài để luyện')).toBeInTheDocument()
+
+      // User can still open the completed lesson from Lessons tab to review its Full Transcript
+      fireEvent.click(screen.getByRole('button', { name: /Mở danh sách bài học/i }))
+      fireEvent.click(screen.getByRole('button', { name: /Đã hoàn thành/i }))
+      const practiceBtns = screen.getAllByRole('button', { name: /^Practice$/i })
+      fireEvent.click(practiceBtns[practiceBtns.length - 1])
+
       expect(
         screen.getByText('Bài học đã hoàn thành • Full Transcript')
       ).toBeInTheDocument()
@@ -316,6 +325,62 @@ describe('Completed Lesson Full Transcript Review', () => {
         },
       }
       expect(selectHomeLessonId(lessons, withInProgress, sampleLesson.id)).toBe(lesson3.id)
+
+      // 3) When EVERY lesson is completed, return '' so Practice shows "Không còn bài để luyện"
+      const allDoneProgress = {
+        ...doneFirstProgress,
+        [lesson2.id]: {
+          lessonId: lesson2.id,
+          updatedAt: new Date().toISOString(),
+          sentenceProgress: {
+            'seg-b1': {
+              sentenceId: 'seg-b1',
+              userInput: 'ok',
+              score: 100,
+              isRevealed: false,
+              attempts: 1,
+              completed: true,
+              lastAttemptAt: new Date().toISOString(),
+            },
+            'seg-b2': {
+              sentenceId: 'seg-b2',
+              userInput: 'ok',
+              score: 100,
+              isRevealed: false,
+              attempts: 1,
+              completed: true,
+              lastAttemptAt: new Date().toISOString(),
+            },
+          },
+        },
+        [lesson3.id]: {
+          lessonId: lesson3.id,
+          updatedAt: new Date().toISOString(),
+          sentenceProgress: {
+            'seg-c1': {
+              sentenceId: 'seg-c1',
+              userInput: 'ok',
+              score: 100,
+              isRevealed: false,
+              attempts: 1,
+              completed: true,
+              lastAttemptAt: new Date().toISOString(),
+            },
+            'seg-c2': {
+              sentenceId: 'seg-c2',
+              userInput: 'ok',
+              score: 100,
+              isRevealed: false,
+              attempts: 1,
+              completed: true,
+              lastAttemptAt: new Date().toISOString(),
+            },
+          },
+        },
+      }
+      expect(selectHomeLessonId(lessons, allDoneProgress, sampleLesson.id)).toBe('')
+      expect(selectHomeLessonId(lessons, allDoneProgress, null)).toBe('')
+      expect(getNextUncompletedLesson(lessons, allDoneProgress, sampleLesson.id)).toBeNull()
     })
   })
 

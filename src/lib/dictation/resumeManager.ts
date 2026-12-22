@@ -158,7 +158,7 @@ export function getNextUncompletedLesson(
  * 1) A lesson currently in progress (started, not yet finished) — preferring savedActiveLessonId if it is in progress.
  * 2) If savedActiveLessonId is already finished, advance to the next uncompleted lesson.
  * 3) Otherwise keep savedActiveLessonId if uncompleted, or pick the first uncompleted lesson.
- * 4) Fallback to lessons[0] if every lesson is completed.
+ * 4) Return '' if every lesson is completed or no lessons exist (so Practice shows "no lessons left").
  */
 export function selectHomeLessonId(
   lessons: Lesson[],
@@ -197,17 +197,17 @@ export function selectHomeLessonId(
     return savedLesson.id
   }
 
-  // 4. Saved lesson is already finished -> advance to next uncompleted (new) lesson
+  // 4. Saved lesson is already finished -> advance to next uncompleted (new) lesson, or '' if none left
   if (savedLesson && isLessonFinished(savedLesson.sentences, progressMap[savedLesson.id]?.sentenceProgress)) {
     const next = getNextUncompletedLesson(lessons, progressMap, savedLesson.id)
-    return next ? next.id : savedLesson.id
+    return next ? next.id : ''
   }
 
-  // 5. Pick first uncompleted (new) lesson, or fallback to first lesson
+  // 5. Pick first uncompleted (new) lesson, or '' if every lesson is completed
   const firstUncompleted = lessons.find(
     (l) => !isLessonFinished(l.sentences, progressMap[l.id]?.sentenceProgress)
   )
-  return firstUncompleted ? firstUncompleted.id : lessons[0].id
+  return firstUncompleted ? firstUncompleted.id : ''
 }
 
 /**
